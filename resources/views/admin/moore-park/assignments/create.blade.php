@@ -109,12 +109,37 @@
                         <input
                             type="radio"
                             name="rent_pricing_mode"
+                            value="{{ \App\Models\MoorePark\Assignment::PRICING_DAILY }}"
+                            data-pricing-mode
+                            @checked(old('rent_pricing_mode') === \App\Models\MoorePark\Assignment::PRICING_DAILY)
+                        >
+                        Daily rate (nights × rate)
+                    </label>
+                    <label class="admin-checkbox">
+                        <input
+                            type="radio"
+                            name="rent_pricing_mode"
                             value="{{ \App\Models\MoorePark\Assignment::PRICING_WHOLE_PERIOD }}"
                             data-pricing-mode
                             @checked(old('rent_pricing_mode') === \App\Models\MoorePark\Assignment::PRICING_WHOLE_PERIOD)
                         >
                         Flat price for the whole stay
                     </label>
+                </div>
+
+                <div class="admin-form-group" data-daily-rent-group hidden>
+                    <label for="daily_rent">Daily rate (CAD)</label>
+                    @include('admin.partials.currency-input', [
+                        'name' => 'daily_rent',
+                        'id' => 'daily_rent',
+                        'value' => old('daily_rent'),
+                        'extraAttributes' => 'data-daily-rent',
+                    ])
+                    <div class="admin-form-help">Move-out day is not billed — Aug 21 to Sep 3 is 13 nights.</div>
+                    <div class="admin-form-help" data-daily-rent-preview></div>
+                    @error('daily_rent')
+                        <div class="admin-form-error">{{ $message }}</div>
+                    @enderror
                 </div>
 
                 <div class="admin-form-group" data-period-rent-group hidden>
@@ -162,94 +187,3 @@
         </form>
     </div>
 @endsection
-
-@push('scripts')
-<script>
-(function () {
-    var form = document.getElementById('assignment-form');
-    if (!form) return;
-
-    var longTerm = form.querySelector('[data-long-term]');
-    var roomSelect = form.querySelector('[data-rooms]');
-    var shortTermPricing = form.querySelector('[data-short-term-pricing]');
-    var monthlyGroup = form.querySelector('[data-monthly-rent-group]');
-    var periodGroup = form.querySelector('[data-period-rent-group]');
-    var monthlyInput = form.querySelector('[data-monthly-rent]');
-    var periodInput = form.querySelector('[data-period-rent]');
-    var endDateInput = form.querySelector('#end_date');
-    var pricingModes = form.querySelectorAll('[data-pricing-mode]');
-    var longTermHelp = form.querySelector('[data-long-term-rent-help]');
-    var shortTermHelp = form.querySelector('[data-short-term-rent-help]');
-
-    function selectedRoomRent() {
-        var option = roomSelect.options[roomSelect.selectedIndex];
-        return option ? option.getAttribute('data-rent') : '';
-    }
-
-    function syncMonthlyDefault() {
-        var current = window.AdminCurrency
-            ? window.AdminCurrency.getValue(monthlyInput)
-            : monthlyInput.value;
-        if (!current || current === '0.00') {
-            if (window.AdminCurrency) {
-                window.AdminCurrency.setValue(monthlyInput, selectedRoomRent());
-            } else {
-                monthlyInput.value = selectedRoomRent();
-            }
-        }
-    }
-
-    function selectedPricingMode() {
-        var checked = form.querySelector('[data-pricing-mode]:checked');
-        return checked ? checked.value : 'monthly';
-    }
-
-    function refresh() {
-        var isLongTerm = longTerm.checked;
-        shortTermPricing.hidden = isLongTerm;
-        longTermHelp.hidden = !isLongTerm;
-        shortTermHelp.hidden = isLongTerm;
-
-        if (isLongTerm) {
-            endDateInput.removeAttribute('required');
-            monthlyGroup.hidden = false;
-            monthlyInput.removeAttribute('required');
-            periodInput.removeAttribute('required');
-            syncMonthlyDefault();
-            return;
-        }
-
-        endDateInput.setAttribute('required', 'required');
-        syncMonthlyDefault();
-
-        var mode = selectedPricingMode();
-        var isMonthly = mode === 'monthly';
-        monthlyGroup.hidden = !isMonthly;
-        periodGroup.hidden = isMonthly;
-
-        if (isMonthly) {
-            monthlyInput.setAttribute('required', 'required');
-            periodInput.removeAttribute('required');
-        } else {
-            periodInput.setAttribute('required', 'required');
-            monthlyInput.removeAttribute('required');
-        }
-    }
-
-    longTerm.addEventListener('change', refresh);
-    roomSelect.addEventListener('change', function () {
-        if (window.AdminCurrency) {
-            window.AdminCurrency.setValue(monthlyInput, selectedRoomRent());
-        } else {
-            monthlyInput.value = selectedRoomRent();
-        }
-        refresh();
-    });
-    pricingModes.forEach(function (el) {
-        el.addEventListener('change', refresh);
-    });
-
-    refresh();
-})();
-</script>
-@endpush

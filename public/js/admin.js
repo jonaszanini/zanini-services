@@ -259,10 +259,227 @@
     }
   }
 
+  function nightsBetween(start, end) {
+    if (!start || !end) {
+      return 0;
+    }
+
+    var from = new Date(start + "T00:00:00");
+    var to = new Date(end + "T00:00:00");
+
+    if (isNaN(from.getTime()) || isNaN(to.getTime())) {
+      return 0;
+    }
+
+    var diff = Math.round((to - from) / 86400000);
+
+    if (diff > 0) {
+      return diff;
+    }
+
+    return diff === 0 ? 1 : 0;
+  }
+
+  function initAssignmentPricingForm() {
+    var form = document.getElementById("assignment-form");
+
+    if (!form) {
+      return;
+    }
+
+    var longTerm = form.querySelector("[data-long-term]");
+    var roomSelect = form.querySelector("[data-rooms]");
+    var shortTermPricing = form.querySelector("[data-short-term-pricing]");
+    var monthlyGroup = form.querySelector("[data-monthly-rent-group]");
+    var periodGroup = form.querySelector("[data-period-rent-group]");
+    var dailyGroup = form.querySelector("[data-daily-rent-group]");
+    var monthlyInput = form.querySelector("[data-monthly-rent]");
+    var periodInput = form.querySelector("[data-period-rent]");
+    var dailyInput = form.querySelector("[data-daily-rent]");
+    var endDateInput = form.querySelector("#end_date");
+    var startDateInput = form.querySelector("#start_date");
+    var pricingModes = form.querySelectorAll("[data-pricing-mode]");
+    var longTermHelp = form.querySelector("[data-long-term-rent-help]");
+    var shortTermHelp = form.querySelector("[data-short-term-rent-help]");
+    var dailyPreview = form.querySelector("[data-daily-rent-preview]");
+
+    function startDateValue() {
+      if (startDateInput && startDateInput.value) {
+        return startDateInput.value;
+      }
+
+      return form.getAttribute("data-start-date") || "";
+    }
+
+    function selectedRoomRent() {
+      if (!roomSelect) {
+        return "";
+      }
+
+      var option = roomSelect.options[roomSelect.selectedIndex];
+
+      return option ? option.getAttribute("data-rent") : "";
+    }
+
+    function syncMonthlyDefault() {
+      if (!monthlyInput || !roomSelect) {
+        return;
+      }
+
+      var current = window.AdminCurrency
+        ? window.AdminCurrency.getValue(monthlyInput)
+        : monthlyInput.value;
+
+      if (!current || current === "0.00") {
+        if (window.AdminCurrency) {
+          window.AdminCurrency.setValue(monthlyInput, selectedRoomRent());
+        } else {
+          monthlyInput.value = selectedRoomRent();
+        }
+      }
+    }
+
+    function selectedPricingMode() {
+      var checked = form.querySelector("[data-pricing-mode]:checked");
+
+      return checked ? checked.value : "monthly";
+    }
+
+    function setRequired(input, on) {
+      if (!input) {
+        return;
+      }
+
+      if (on) {
+        input.setAttribute("required", "required");
+      } else {
+        input.removeAttribute("required");
+      }
+    }
+
+    function updateDailyPreview() {
+      if (!dailyPreview) {
+        return;
+      }
+
+      var nights = nightsBetween(startDateValue(), endDateInput ? endDateInput.value : "");
+      var rate = 0;
+
+      if (window.AdminCurrency && dailyInput) {
+        rate = parseFloat(window.AdminCurrency.getValue(dailyInput) || "0");
+      } else if (dailyInput) {
+        rate = parseFloat(dailyInput.value || "0");
+      }
+
+      if (!nights || !rate) {
+        dailyPreview.textContent = "";
+        return;
+      }
+
+      var total = Math.round(nights * rate * 100) / 100;
+      dailyPreview.textContent =
+        nights +
+        " " +
+        (nights === 1 ? "night" : "nights") +
+        " × $" +
+        rate.toFixed(2) +
+        " = $" +
+        total.toFixed(2);
+    }
+
+    function refresh() {
+      var isLongTerm = !!(longTerm && longTerm.checked);
+
+      if (shortTermPricing) {
+        shortTermPricing.hidden = isLongTerm;
+      }
+
+      if (longTermHelp) {
+        longTermHelp.hidden = !isLongTerm;
+      }
+
+      if (shortTermHelp) {
+        shortTermHelp.hidden = isLongTerm;
+      }
+
+      if (isLongTerm) {
+        setRequired(endDateInput, false);
+        if (monthlyGroup) {
+          monthlyGroup.hidden = false;
+        }
+        setRequired(monthlyInput, false);
+        setRequired(periodInput, false);
+        setRequired(dailyInput, false);
+        syncMonthlyDefault();
+        return;
+      }
+
+      setRequired(endDateInput, true);
+      syncMonthlyDefault();
+
+      var mode = selectedPricingMode();
+
+      if (monthlyGroup) {
+        monthlyGroup.hidden = mode !== "monthly";
+      }
+
+      if (periodGroup) {
+        periodGroup.hidden = mode !== "whole_period";
+      }
+
+      if (dailyGroup) {
+        dailyGroup.hidden = mode !== "daily";
+      }
+
+      setRequired(monthlyInput, mode === "monthly");
+      setRequired(periodInput, mode === "whole_period");
+      setRequired(dailyInput, mode === "daily");
+      updateDailyPreview();
+    }
+
+    if (longTerm) {
+      longTerm.addEventListener("change", refresh);
+    }
+
+    if (roomSelect) {
+      roomSelect.addEventListener("change", function () {
+        if (monthlyInput) {
+          if (window.AdminCurrency) {
+            window.AdminCurrency.setValue(monthlyInput, selectedRoomRent());
+          } else {
+            monthlyInput.value = selectedRoomRent();
+          }
+        }
+
+        refresh();
+      });
+    }
+
+    pricingModes.forEach(function (el) {
+      el.addEventListener("change", refresh);
+    });
+
+    if (startDateInput) {
+      startDateInput.addEventListener("change", updateDailyPreview);
+    }
+
+    if (endDateInput) {
+      endDateInput.addEventListener("change", updateDailyPreview);
+    }
+
+    if (dailyInput) {
+      dailyInput.addEventListener("input", updateDailyPreview);
+      dailyInput.addEventListener("blur", updateDailyPreview);
+    }
+
+    refresh();
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     initSidebarToggle();
     initPasswordToggles();
     initCurrencyMasks();
     initModals();
+    initAssignmentPricingForm();
   });
 })();

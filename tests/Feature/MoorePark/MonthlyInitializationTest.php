@@ -111,6 +111,44 @@ class MonthlyInitializationTest extends IntegrationTestCase
         $this->assertDatabaseCount('MoorePark_Transactions', 1);
     }
 
+    public function test_daily_rate_short_term_is_billed_by_nights_in_each_month(): void
+    {
+        $assignment = Assignment::factory()->create([
+            'monthly_rent' => 900,
+            'rent_pricing_mode' => Assignment::PRICING_DAILY,
+            'daily_rent' => 30,
+            'period_rent' => null,
+            'start_date' => Carbon::create(2026, 8, 21),
+            'end_date' => Carbon::create(2026, 9, 3),
+            'is_long_term' => false,
+        ]);
+
+        $service = app(MonthlyInitializationService::class);
+
+        $august = $service->runForMonth(Carbon::create(2026, 8, 1));
+        $this->assertSame(1, $august['rent_transactions_created']);
+        $this->assertDatabaseHas('MoorePark_Transactions', [
+            'assignment_id' => $assignment->id,
+            'type' => 'rent_income',
+            'amount' => 330,
+            'month' => '2026-08-01',
+            'description' => 'Daily rent - 11 nights × $30.00',
+        ]);
+
+        $september = $service->runForMonth(Carbon::create(2026, 9, 1));
+        $this->assertSame(1, $september['rent_transactions_created']);
+        $this->assertDatabaseHas('MoorePark_Transactions', [
+            'assignment_id' => $assignment->id,
+            'type' => 'rent_income',
+            'amount' => 60,
+            'month' => '2026-09-01',
+            'description' => 'Daily rent - 2 nights × $30.00',
+        ]);
+
+        $this->assertSame(0, $service->runForMonth(Carbon::create(2026, 8, 1))['rent_transactions_created']);
+        $this->assertDatabaseCount('MoorePark_Transactions', 2);
+    }
+
     public function test_variable_amount_utility_creates_a_zero_pending_line(): void
     {
         Utility::factory()->create([

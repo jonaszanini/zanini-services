@@ -140,6 +140,55 @@ class AssignmentsTest extends IntegrationTestCase
         ]);
     }
 
+    public function test_short_term_assignment_can_use_a_daily_rate(): void
+    {
+        $room = Room::factory()->create(['rent_amount' => 900]);
+        $guest = Guest::factory()->create(['name' => 'Ankit']);
+
+        $this->actingAsAdmin()
+            ->get(route('admin.moore-park.assignments.create', ['room_id' => $room->id]))
+            ->assertOk()
+            ->assertSee('Daily rate (nights × rate)');
+
+        $this->actingAsAdmin()->post(route('admin.moore-park.assignments.store'), [
+            'room_id' => $room->id,
+            'guest_id' => $guest->id,
+            'start_date' => '2026-08-21',
+            'end_date' => '2026-09-03',
+            'is_long_term' => '0',
+            'rent_pricing_mode' => Assignment::PRICING_DAILY,
+            'daily_rent' => 30,
+            'monthly_rent' => '0.00',
+            'period_rent' => '0.00',
+        ])->assertRedirect(route('admin.moore-park.rooms.index'));
+
+        $this->assertDatabaseHas('MoorePark_Assignments', [
+            'room_id' => $room->id,
+            'guest_id' => $guest->id,
+            'is_long_term' => 0,
+            'rent_pricing_mode' => Assignment::PRICING_DAILY,
+            'daily_rent' => 30,
+            'period_rent' => null,
+            'start_date' => '2026-08-21',
+            'end_date' => '2026-09-03',
+        ]);
+    }
+
+    public function test_short_term_daily_assignment_requires_a_daily_rate(): void
+    {
+        $room = Room::factory()->create();
+        $guest = Guest::factory()->create();
+
+        $this->actingAsAdmin()->post(route('admin.moore-park.assignments.store'), [
+            'room_id' => $room->id,
+            'guest_id' => $guest->id,
+            'start_date' => '2026-08-21',
+            'end_date' => '2026-09-03',
+            'is_long_term' => '0',
+            'rent_pricing_mode' => Assignment::PRICING_DAILY,
+        ])->assertSessionHasErrors(['daily_rent']);
+    }
+
     public function test_short_term_assignment_requires_an_end_date_and_price(): void
     {
         $room = Room::factory()->create();

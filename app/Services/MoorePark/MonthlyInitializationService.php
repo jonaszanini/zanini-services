@@ -98,7 +98,7 @@ class MonthlyInitializationService
                     return;
                 }
 
-                $amount = $assignment->proratedRentFor($monthStart);
+                $amount = $assignment->rentAmountForMonth($monthStart);
 
                 if ($amount <= 0) {
                     return;
@@ -108,6 +108,7 @@ class MonthlyInitializationService
                     && $assignment->end_date->between($monthStart, $monthEnd);
 
                 $deposit = $assignment->deposit;
+                $description = $this->rentDescription($assignment, $monthStart);
 
                 if ($isFinalMonth && $deposit && $deposit->isHeld()) {
                     // Assumption for v1: the held deposit fully covers the
@@ -137,7 +138,7 @@ class MonthlyInitializationService
                         'month' => $monthStart,
                         'due_date' => $monthStart,
                         'assignment_id' => $assignment->id,
-                        'description' => 'Rent - '.$monthStart->format('F Y'),
+                        'description' => $description,
                     ]);
                 }
 
@@ -205,7 +206,7 @@ class MonthlyInitializationService
                     ->whereDate('month', $monthStart->toDateString())
                     ->exists();
 
-                if ($alreadyBilled || $assignment->proratedRentFor($monthStart) <= 0) {
+                if ($alreadyBilled || $assignment->rentAmountForMonth($monthStart) <= 0) {
                     return;
                 }
 
@@ -215,6 +216,22 @@ class MonthlyInitializationService
             });
 
         return $pending;
+    }
+
+    protected function rentDescription(Assignment $assignment, Carbon $monthStart): string
+    {
+        if ($assignment->isDailyPricing()) {
+            $nights = $assignment->nightsInMonth($monthStart);
+
+            return sprintf(
+                'Daily rent - %d %s × $%s',
+                $nights,
+                $nights === 1 ? 'night' : 'nights',
+                number_format((float) $assignment->daily_rent, 2)
+            );
+        }
+
+        return 'Rent - '.$monthStart->format('F Y');
     }
 
     protected function needsWholePeriodRent(Assignment $assignment, Carbon $monthStart): bool

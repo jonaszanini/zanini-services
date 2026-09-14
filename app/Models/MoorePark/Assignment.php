@@ -20,10 +20,12 @@ class Assignment extends Model
 
     public const PRICING_MONTHLY = 'monthly';
     public const PRICING_WHOLE_PERIOD = 'whole_period';
+    public const PRICING_DAILY = 'daily';
 
     public const PRICING_MODES = [
         self::PRICING_MONTHLY,
         self::PRICING_WHOLE_PERIOD,
+        self::PRICING_DAILY,
     ];
 
     protected $fillable = [
@@ -36,6 +38,7 @@ class Assignment extends Model
         'monthly_rent',
         'rent_pricing_mode',
         'period_rent',
+        'daily_rent',
         'status',
     ];
 
@@ -46,11 +49,17 @@ class Assignment extends Model
         'paid_last_month_upfront' => 'boolean',
         'monthly_rent' => 'decimal:2',
         'period_rent' => 'decimal:2',
+        'daily_rent' => 'decimal:2',
     ];
 
     public function isWholePeriodPricing(): bool
     {
         return $this->rent_pricing_mode === self::PRICING_WHOLE_PERIOD;
+    }
+
+    public function isDailyPricing(): bool
+    {
+        return $this->rent_pricing_mode === self::PRICING_DAILY;
     }
 
     public function rentLabel(): string
@@ -59,7 +68,83 @@ class Assignment extends Model
             return '$'.number_format((float) $this->period_rent, 2).' for stay';
         }
 
+        if ($this->isDailyPricing()) {
+            $label = '$'.number_format((float) $this->daily_rent, 2).'/night';
+            $nights = $this->nightsCount();
+
+            if ($nights > 0) {
+                $label .= ' · '.$nights.' '.($nights === 1 ? 'night' : 'nights');
+            }
+
+            return $label;
+        }
+
         return '$'.number_format((float) $this->monthly_rent, 2).'/mo';
+    }
+
+    /**
+     * Hotel-style nights for the whole stay. Move-out day is not billed,
+     * so Aug 21–Sep 3 is 13 nights. Same-day stays count as 1 night.
+     */
+    public function nightsCount(): int
+    {
+        if (! $this->start_date || ! $this->end_date) {
+            return 0;
+        }
+
+        $nights = $this->start_date->diffInDays($this->end_date);
+
+        return $nights > 0 ? $nights : 1;
+    }
+
+    /**
+     * Occupied nights that fall inside a calendar month.
+     * The stay is the half-open range [start_date, end_date).
+     */
+    public function nightsInMonth(Carbon $monthStart): int
+    {
+        if (! $this->start_date || ! $this->end_date) {
+            return 0;
+        }
+
+        $monthStart = $monthStart->copy()->startOfMonth()->startOfDay();
+        $monthEndExclusive = $monthStart->copy()->addMonth();
+
+        $stayStart = $this->start_date->copy()->startOfDay();
+        $stayEndExclusive = $this->end_date->copy()->startOfDay();
+
+        if ($stayEndExclusive->lessThanOrEqualTo($stayStart)) {
+            $stayEndExclusive = $stayStart->copy()->addDay();
+        }
+
+        $overlapStart = $stayStart->greaterThan($monthStart) ? $stayStart : $monthStart;
+        $overlapEnd = $stayEndExclusive->lessThan($monthEndExclusive) ? $stayEndExclusive : $monthEndExclusive;
+
+        if ($overlapStart->greaterThanOrEqualTo($overlapEnd)) {
+            return 0;
+        }
+
+        return $overlapStart->diffInDays($overlapEnd);
+    }
+
+    public function dailyRentForMonth(Carbon $monthStart): float
+    {
+        $nights = $this->nightsInMonth($monthStart);
+
+        if ($nights <= 0) {
+            return 0.0;
+        }
+
+        return round($nights * (float) $this->daily_rent, 2);
+    }
+
+    public function rentAmountForMonth(Carbon $monthStart): float
+    {
+        if ($this->isDailyPricing()) {
+            return $this->dailyRentForMonth($monthStart);
+        }
+
+        return $this->proratedRentFor($monthStart);
     }
 
     public function room(): BelongsTo
