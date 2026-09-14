@@ -220,8 +220,26 @@ class LedgerTest extends IntegrationTestCase
             'amount' => 150,
             'paid_by' => Transaction::PARTNER_MANAGER,
             'status' => Transaction::STATUS_PAID,
+            'payment_method' => Transaction::METHOD_ETRANSFER,
         ]);
     }
+
+    public function test_admin_can_log_an_expense_paid_in_cash(): void
+    {
+        $this->actingAsAdmin()->post(route('admin.moore-park.transactions.expenses.store'), [
+            'amount' => 50,
+            'month' => now()->format('Y-m-d'),
+            'description' => 'Toilet fill valve',
+            'status' => Transaction::STATUS_PAID,
+            'payment_method' => Transaction::METHOD_CASH,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('MoorePark_Transactions', [
+            'type' => Transaction::TYPE_SUPPLY_EXPENSE,
+            'description' => 'Toilet fill valve',
+            'status' => Transaction::STATUS_PAID,
+            'payment_method' => Transaction::METHOD_CASH,
+        ]);
 
     public function test_admin_can_log_a_guest_refund(): void
     {

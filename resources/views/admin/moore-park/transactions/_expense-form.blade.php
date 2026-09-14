@@ -41,15 +41,26 @@
         </div>
 
         <div class="admin-form-group">
-            <label for="expense_paid_by">Paid by (out of pocket)</label>
-            <select id="expense_paid_by" name="paid_by" class="admin-select">
-                <option value="">Paid from house funds</option>
-                @foreach (\App\Models\MoorePark\Transaction::PARTNERS as $partner)
-                    <option value="{{ $partner }}" @selected(old('paid_by') === $partner)>{{ \App\Models\MoorePark\Transaction::partnerLabel($partner) }}</option>
-                @endforeach
+            <label for="expense_payment_method">Paid with</label>
+            <select id="expense_payment_method" name="payment_method" class="admin-select">
+                <option value="{{ \App\Models\MoorePark\Transaction::METHOD_ETRANSFER }}" @selected(old('payment_method', \App\Models\MoorePark\Transaction::METHOD_ETRANSFER) === \App\Models\MoorePark\Transaction::METHOD_ETRANSFER)>eTransfer</option>
+                <option value="{{ \App\Models\MoorePark\Transaction::METHOD_CASH }}" @selected(old('payment_method') === \App\Models\MoorePark\Transaction::METHOD_CASH)>Cash</option>
             </select>
-            <div class="admin-form-help">If a partner fronted the cash, select them — they're reimbursed before the profit split.</div>
+            @error('payment_method')
+                <div class="admin-form-error">{{ $message }}</div>
+            @enderror
         </div>
+    </div>
+
+    <div class="admin-form-group">
+        <label for="expense_paid_by">Paid by (out of pocket)</label>
+        <select id="expense_paid_by" name="paid_by" class="admin-select">
+            <option value="">Paid from house funds</option>
+            @foreach (\App\Models\MoorePark\Transaction::PARTNERS as $partner)
+                <option value="{{ $partner }}" @selected(old('paid_by') === $partner)>{{ \App\Models\MoorePark\Transaction::partnerLabel($partner) }}</option>
+            @endforeach
+        </select>
+        <div class="admin-form-help">If a partner fronted the money, select them — they're reimbursed before the profit split.</div>
     </div>
 
     <div class="admin-form-group">

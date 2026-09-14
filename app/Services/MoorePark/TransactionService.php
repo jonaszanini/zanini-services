@@ -122,6 +122,7 @@ class TransactionService
             'description' => ['required', 'string', 'max:255'],
             'paid_by' => ['nullable', 'string', 'in:'.implode(',', Transaction::PARTNERS)],
             'status' => ['required', 'string', 'in:'.implode(',', Transaction::STATUSES)],
+            'payment_method' => ['nullable', 'string', 'in:'.implode(',', Transaction::METHODS)],
             'notes' => ['nullable', 'string', 'max:1000'],
         ];
     }
@@ -147,7 +148,7 @@ class TransactionService
             'month' => Carbon::parse($data['month'])->startOfMonth(),
             'due_date' => Carbon::parse($data['month'])->startOfMonth(),
             'paid_at' => $isPaid ? now() : null,
-            'payment_method' => $isPaid ? Transaction::METHOD_CASH : null,
+            'payment_method' => $isPaid ? ($data['payment_method'] ?? Transaction::METHOD_ETRANSFER) : null,
             'paid_by' => $data['paid_by'] ?? null,
             'description' => $data['description'],
             'notes' => $data['notes'] ?? null,
