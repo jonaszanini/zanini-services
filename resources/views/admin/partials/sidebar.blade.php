@@ -24,10 +24,11 @@
     <div class="admin-sidebar__section">Sub-apps</div>
     <ul class="admin-sidebar__nav">
         <li>
-            <span class="admin-sidebar__link" style="opacity: .5; cursor: default;">
-                <span class="admin-sidebar__icon" aria-hidden="true">&#9642;</span>
-                App 1 <span style="margin-left:auto; font-size: 11px;">Soon</span>
-            </span>
+            <a href="{{ route('admin.moore-park.dashboard') }}"
+               class="admin-sidebar__link {{ request()->routeIs('admin.moore-park.*') ? 'is-active' : '' }}">
+                <span class="admin-sidebar__icon" aria-hidden="true">&#127968;</span>
+                Moore Park
+            </a>
         </li>
         <li>
             <span class="admin-sidebar__link" style="opacity: .5; cursor: default;">

@@ -54,6 +54,7 @@ All interactive controls (`.admin-btn`, `.admin-input`, `.admin-select`,
 | `.admin-card`, `.admin-card--narrow` | White bordered panel; narrow variant caps width at 480px (auth forms) |
 | `.admin-btn`, `--primary`, `--ghost`, `--danger`, `--sm`, `--block` | Buttons |
 | `.admin-input`, `.admin-select`, `.admin-textarea` | Form controls, 44px min height |
+| `.admin-currency-input`, `.admin-currency-input__prefix`, `.admin-currency-input__field` | CAD currency field with `$` prefix + calculator-style digit mask (`data-currency-mask`). Use `@include('admin.partials.currency-input', [...])` for every money amount. |
 | `.admin-form-group`, `.admin-form-grid-2`, `.admin-form-help`, `.admin-form-error` | Form layout + messaging |
 | `.admin-checkbox` | Checkbox + label, 44px target |
 | `.admin-table` inside `.admin-table-scroll` inside `.admin-card` | Data tables with horizontal scroll on small screens |
@@ -62,6 +63,11 @@ All interactive controls (`.admin-btn`, `.admin-input`, `.admin-select`,
 | `.cp-filters`, `.cp-filters__fields`, `.cp-filters__actions` | Filter bar with Apply/Reset in a separate actions column |
 | `.admin-pagination` | Pagination links (see `resources/views/pagination/admin.blade.php`) |
 | `.sr-only` | Visually hidden, screen-reader-only labels |
+| `.admin-stat-grid`, `.admin-stat`, `.admin-stat__label`, `.admin-stat__value`, `--positive`/`--negative`, `.admin-stat__sub` | Dashboard KPI cards (2-col mobile, 4-col ≥640px) — see Moore Park dashboard |
+| `.admin-month-nav`, `.admin-month-nav__label` | Prev/Next month switcher header |
+| `.mp-subnav`, `.mp-subnav__link`, `.is-active` | Horizontal-scroll tab navigation for a sub-app's own screens (Dashboard/Rooms/Guests/Ledger/Settings) |
+| `.admin-fab-group`, `.admin-fab`, `.admin-fab--secondary` | Fixed bottom-right floating action buttons (quick-add actions on the Ledger) |
+| `.admin-badge--paid`/`--pending`/`--held`/`--applied`/`--refunded`/`--occupied`/`--vacant`/`--ended` | Extra status badge colors beyond active/archived |
 
 ## Layout structure
 
@@ -76,6 +82,22 @@ Single layout at `resources/views/admin/layouts/app.blade.php`:
 
 Add new sub-apps to the sidebar in
 `resources/views/admin/partials/sidebar.blade.php`.
+
+## Adding a new money / amount field
+
+Always use the shared CAD currency input — never a raw `type="number"` for money:
+
+```blade
+@include('admin.partials.currency-input', [
+    'name' => 'amount',
+    'id' => 'amount',
+    'value' => old('amount', $model->amount ?? null),
+    'required' => true,
+    // 'allowEmpty' => true, // optional fields that may stay blank
+])
+```
+
+Behavior (calculator-style): typing `9492` shows `$94.92`. On submit the value is normalized to a plain decimal (`94.92`) for Laravel validation. To set a value from JS (e.g. defaulting from another field), use `AdminCurrency.setValue(input, '1000.00')`.
 
 ## Adding a new sub-app / feature screen
 

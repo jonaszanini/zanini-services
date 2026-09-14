@@ -1,0 +1,77 @@
+<?php
+
+namespace App\Services\MoorePark;
+
+use App\Models\MoorePark\Guest;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+
+class GuestService
+{
+    protected const PHOTO_DISK = 'public';
+    protected const PHOTO_DIRECTORY = 'moore-park/photo-ids';
+
+    public static function validationRules(): array
+    {
+        return [
+            'name' => ['required', 'string', 'max:190'],
+            'email' => ['nullable', 'email', 'max:190'],
+            'phone' => ['nullable', 'string', 'max:40'],
+            'photo_id' => ['nullable', 'image', 'max:8192'],
+            'notes' => ['nullable', 'string', 'max:5000'],
+        ];
+    }
+
+    public function create(array $data, ?UploadedFile $photo = null): Guest
+    {
+        $guest = new Guest();
+        $guest->fill($this->withoutPhoto($data));
+
+        if ($photo) {
+            $guest->photo_id_path = $this->storePhoto($photo);
+        }
+
+        $guest->save();
+
+        return $guest;
+    }
+
+    public function update(Guest $guest, array $data, ?UploadedFile $photo = null): Guest
+    {
+        $guest->fill($this->withoutPhoto($data));
+
+        if ($photo) {
+            $this->deletePhoto($guest->photo_id_path);
+            $guest->photo_id_path = $this->storePhoto($photo);
+        }
+
+        $guest->save();
+
+        return $guest;
+    }
+
+    public function delete(Guest $guest): void
+    {
+        $this->deletePhoto($guest->photo_id_path);
+        $guest->delete();
+    }
+
+    protected function storePhoto(UploadedFile $photo): string
+    {
+        return $photo->store(self::PHOTO_DIRECTORY, self::PHOTO_DISK);
+    }
+
+    protected function deletePhoto(?string $path): void
+    {
+        if ($path) {
+            Storage::disk(self::PHOTO_DISK)->delete($path);
+        }
+    }
+
+    protected function withoutPhoto(array $data): array
+    {
+        unset($data['photo_id']);
+
+        return $data;
+    }
+}

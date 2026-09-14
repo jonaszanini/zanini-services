@@ -4,6 +4,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('heading', 'Dashboard') · {{ config('app.name') }}</title>
+    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+    <link rel="icon" href="{{ asset_v('favicon.png') }}" type="image/png" sizes="32x32">
+    <link rel="apple-touch-icon" href="{{ asset_v('apple-touch-icon.png') }}">
     <link rel="stylesheet" href="{{ asset_v('css/admin.css') }}">
     @stack('head')
 </head>

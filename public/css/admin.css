@@ -529,6 +529,31 @@ p {
   font-weight: 600;
 }
 
+/* CAD currency input (calculator-style mask) */
+.admin-currency-input {
+  position: relative;
+  display: block;
+}
+
+.admin-currency-input__prefix {
+  position: absolute;
+  left: 14px;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  color: var(--admin-muted);
+  font-weight: 600;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.admin-currency-input__field {
+  padding-left: 28px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
 /* Checkbox */
 .admin-checkbox {
   display: inline-flex;
@@ -647,6 +672,211 @@ p {
 .admin-badge--archived {
   background: #f1f5f9;
   color: var(--admin-muted);
+}
+
+.admin-badge--paid,
+.admin-badge--applied,
+.admin-badge--occupied {
+  background: var(--admin-success-soft);
+  color: #166534;
+}
+
+.admin-badge--pending,
+.admin-badge--held {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.admin-badge--refunded,
+.admin-badge--ended,
+.admin-badge--vacant {
+  background: #f1f5f9;
+  color: var(--admin-muted);
+}
+
+/* ------------------------------------------------------------------ */
+/* Sub-app tab navigation (e.g. Moore Park)                            */
+/* ------------------------------------------------------------------ */
+.mp-subnav {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--admin-border);
+  -webkit-overflow-scrolling: touch;
+}
+
+.mp-subnav__link {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--admin-muted);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+}
+
+.mp-subnav__link:hover {
+  color: var(--admin-text);
+}
+
+.mp-subnav__link.is-active {
+  color: var(--admin-primary);
+  border-bottom-color: var(--admin-primary);
+}
+
+/* Financial Ledger: compact rows + type tint */
+.mp-ledger-table th,
+.mp-ledger-table td {
+  padding: 6px 10px;
+}
+
+.mp-ledger-table tbody tr:hover {
+  background: inherit;
+  filter: brightness(0.985);
+}
+
+.mp-ledger-row--rent {
+  background: #ecfdf5;
+}
+
+.mp-ledger-row--expense {
+  background: #fef2f2;
+}
+
+.mp-ledger-row--distribution {
+  background: #fefce8;
+}
+
+.mp-ledger-mark-paid {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--admin-control-height);
+  padding: 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--admin-primary);
+  background: transparent;
+  border: 1px solid var(--admin-primary);
+  border-radius: var(--admin-radius-sm);
+  cursor: pointer;
+  list-style: none;
+  white-space: nowrap;
+}
+
+.mp-ledger-mark-paid::-webkit-details-marker {
+  display: none;
+}
+
+.mp-ledger-mark-paid:hover {
+  background: var(--admin-primary-soft);
+}
+
+/* Floating action buttons (Financial Ledger quick-add) */
+.admin-fab-group {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  z-index: 40;
+}
+
+.admin-fab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--admin-primary);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.25);
+}
+
+.admin-fab:hover {
+  background: var(--admin-primary-hover);
+}
+
+.admin-fab--secondary {
+  background: var(--admin-surface);
+  color: var(--admin-text);
+  border: 1px solid var(--admin-border);
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.12);
+}
+
+/* ------------------------------------------------------------------ */
+/* Stat grid (dashboard figures)                                       */
+/* ------------------------------------------------------------------ */
+.admin-stat-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.admin-stat {
+  background: var(--admin-surface);
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius);
+  padding: 14px 16px;
+}
+
+.admin-stat__label {
+  font-size: 12px;
+  color: var(--admin-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin-bottom: 6px;
+}
+
+.admin-stat__value {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--admin-text);
+}
+
+.admin-stat__value--positive {
+  color: var(--admin-success);
+}
+
+.admin-stat__value--negative {
+  color: var(--admin-danger);
+}
+
+.admin-stat__sub {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--admin-muted);
+}
+
+.admin-month-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.admin-month-nav__label {
+  font-weight: 700;
+  font-size: 16px;
+}
+
+@media (min-width: 640px) {
+  .admin-stat-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
 }
 
 /* ------------------------------------------------------------------ */

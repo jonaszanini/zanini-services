@@ -3,6 +3,14 @@
 use App\Http\Controllers\Admin\Auth\LoginController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\ItemController;
+use App\Http\Controllers\Admin\MoorePark\AssignmentController as MoorePark_AssignmentController;
+use App\Http\Controllers\Admin\MoorePark\DashboardController as MoorePark_DashboardController;
+use App\Http\Controllers\Admin\MoorePark\EtransferEmailController as MoorePark_EtransferEmailController;
+use App\Http\Controllers\Admin\MoorePark\GuestController as MoorePark_GuestController;
+use App\Http\Controllers\Admin\MoorePark\RoomController as MoorePark_RoomController;
+use App\Http\Controllers\Admin\MoorePark\SettingsController as MoorePark_SettingsController;
+use App\Http\Controllers\Admin\MoorePark\TransactionController as MoorePark_TransactionController;
+use App\Http\Controllers\Admin\MoorePark\UtilityController as MoorePark_UtilityController;
 use App\Http\Controllers\CronController;
 use Illuminate\Support\Facades\Route;
 
@@ -35,4 +43,34 @@ Route::prefix('admin')->name('admin.')->middleware(['auth'])->group(function () 
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     Route::resource('items', ItemController::class)->except(['show']);
+
+    Route::prefix('moore-park')->name('moore-park.')->group(function () {
+        Route::get('/dashboard', [MoorePark_DashboardController::class, 'index'])->name('dashboard');
+        Route::post('/dashboard/distributions', [MoorePark_DashboardController::class, 'storeDistribution'])->name('dashboard.distributions.store');
+
+        Route::resource('rooms', MoorePark_RoomController::class)->except(['show']);
+        Route::resource('guests', MoorePark_GuestController::class)->except(['show']);
+
+        Route::get('/assignments/create', [MoorePark_AssignmentController::class, 'create'])->name('assignments.create');
+        Route::post('/assignments', [MoorePark_AssignmentController::class, 'store'])->name('assignments.store');
+        Route::get('/assignments/{assignment}/edit', [MoorePark_AssignmentController::class, 'edit'])->name('assignments.edit');
+        Route::put('/assignments/{assignment}', [MoorePark_AssignmentController::class, 'update'])->name('assignments.update');
+        Route::post('/assignments/{assignment}/end', [MoorePark_AssignmentController::class, 'end'])->name('assignments.end');
+
+        Route::get('/transactions', [MoorePark_TransactionController::class, 'index'])->name('transactions.index');
+        Route::post('/transactions/{transaction}/mark-paid', [MoorePark_TransactionController::class, 'markPaid'])->name('transactions.mark-paid');
+        Route::post('/transactions/{transaction}/revert-paid', [MoorePark_TransactionController::class, 'revertPaid'])->name('transactions.revert-paid');
+        Route::get('/transactions/expenses/create', [MoorePark_TransactionController::class, 'createExpense'])->name('transactions.expenses.create');
+        Route::post('/transactions/expenses', [MoorePark_TransactionController::class, 'storeExpense'])->name('transactions.expenses.store');
+        Route::get('/transactions/refunds/create', [MoorePark_TransactionController::class, 'createRefund'])->name('transactions.refunds.create');
+        Route::post('/transactions/refunds', [MoorePark_TransactionController::class, 'storeRefund'])->name('transactions.refunds.store');
+
+        Route::get('/settings', [MoorePark_SettingsController::class, 'index'])->name('settings.index');
+        Route::put('/settings', [MoorePark_SettingsController::class, 'update'])->name('settings.update');
+
+        Route::resource('etransfer-emails', MoorePark_EtransferEmailController::class)
+            ->except(['show', 'index'])
+            ->parameters(['etransfer-emails' => 'etransferEmail']);
+        Route::resource('utilities', MoorePark_UtilityController::class)->except(['show', 'index']);
+    });
 });
