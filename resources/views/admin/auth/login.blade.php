@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sign in · {{ config('app.name') }}</title>
+    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+    <link rel="icon" href="{{ asset_v('favicon.png') }}" type="image/png" sizes="32x32">
+    <link rel="apple-touch-icon" href="{{ asset_v('apple-touch-icon.png') }}">
+    <link rel="stylesheet" href="{{ asset_v('css/admin.css') }}">
+</head>
+<body>
+    <div class="admin-auth-page">
+        <div class="admin-auth-card">
+            <div class="admin-auth-card__logo" aria-hidden="true">Z</div>
+            <div class="admin-auth-card__title">Zanini Services</div>
+            <div class="admin-auth-card__subtitle">Sign in to continue</div>
+
+            <div class="admin-card admin-card--narrow">
+                @include('admin.partials.flash')
+
+                <form method="POST" action="{{ route('login.attempt') }}" novalidate>
+                    @csrf
+
+                    <div class="admin-form-group">
+                        <label for="username">Username</label>
+                        <input
+                            id="username"
+                            name="username"
+                            type="text"
+                            class="admin-input @error('username') admin-input--error @enderror"
+                            value="{{ old('username') }}"
+                            autocomplete="username"
+                            autofocus
+                            required
+                            maxlength="190"
+                        >
+                    </div>
+
+                    <div class="admin-form-group">
+                        <label for="password">Password</label>
+                        <div class="admin-password-field">
+                            <input
+                                id="password"
+                                name="password"
+                                type="password"
+                                class="admin-input @error('password') admin-input--error @enderror"
+                                autocomplete="current-password"
+                                required
+                                maxlength="190"
+                            >
+                            <button type="button" class="admin-password-field__toggle" data-password-toggle="password" aria-pressed="false">
+                                Show
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="admin-btn admin-btn--primary admin-btn--block">
+                        Sign in
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ asset_v('js/admin.js') }}"></script>
+</body>
+</html>

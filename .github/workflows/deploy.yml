@@ -1,0 +1,86 @@
+name: Deploy to Hostinger (Production)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: PROD
+
+    env:
+      # Replace <hostinger-username> with the real hPanel username for
+      # zaniniservices.space. The domain's Document Root must point at
+      # "public_html/public" (not public_html itself) - see
+      # .cursor/rules/deployment.mdc for details.
+      DEPLOY_ROOT: /home/<hostinger-username>/domains/zaniniservices.space/public_html
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Configure SSH known hosts
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf "%s\n" "${{ secrets.SSH_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Load SSH private key
+        uses: webfactory/ssh-agent@v0.10.0
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+
+      - name: Deploy to server
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          set -euo pipefail
+
+          SSH_ARGS="-p ${SSH_PORT} -o ConnectTimeout=60 -o ServerAliveInterval=30 -o ServerAliveCountMax=10 -o TCPKeepAlive=yes"
+          RSYNC_EXCLUDES=(
+            --exclude ".git/"
+            --exclude ".github/"
+            --exclude ".env"
+            --exclude "node_modules/"
+            --exclude "storage/framework/"
+            --exclude "storage/logs/"
+          )
+
+          echo "Deploying to: ${DEPLOY_ROOT}"
+
+          echo "[connect] Checking SSH connectivity..."
+          ssh ${SSH_ARGS} "${SSH_USER}@${SSH_HOST}" "test -d '${DEPLOY_ROOT}'"
+
+          echo "[rsync] Syncing files..."
+          rsync -az --timeout=120 \
+            "${RSYNC_EXCLUDES[@]}" \
+            -e "ssh ${SSH_ARGS}" \
+            ./ "${SSH_USER}@${SSH_HOST}:${DEPLOY_ROOT}/"
+
+          # Mirror database/migrations EXACTLY (with --delete) so files removed
+          # or renamed in the repo are also removed on the server. The main
+          # rsync above intentionally has no --delete (it must not touch
+          # server-only paths like vendor/), so orphaned migration files would
+          # otherwise linger and run again as "pending", causing duplicate
+          # column/table errors. Scoping --delete to this folder is safe
+          # because migrations must always mirror the repo one-to-one.
+          echo "[rsync] Mirroring database/migrations (with --delete)..."
+          rsync -az --delete --timeout=120 \
+            -e "ssh ${SSH_ARGS}" \
+            ./database/migrations/ "${SSH_USER}@${SSH_HOST}:${DEPLOY_ROOT}/database/migrations/"
+
+          echo "[remote] Running Laravel deploy commands..."
+          ssh ${SSH_ARGS} "${SSH_USER}@${SSH_HOST}" "export DEPLOY_ROOT='${DEPLOY_ROOT}'; bash -s" < .github/scripts/remote-laravel-deploy.sh
+
+          echo "Deploy completed successfully."

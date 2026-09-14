@@ -1,0 +1,132 @@
+<?php
+
+namespace App\Models\MoorePark;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class Transaction extends Model
+{
+    use HasFactory;
+
+    protected $table = 'MoorePark_Transactions';
+
+    // Types
+    public const TYPE_RENT_INCOME = 'rent_income';
+    public const TYPE_UTILITY_EXPENSE = 'utility_expense';
+    public const TYPE_SUPPLY_EXPENSE = 'supply_expense';
+    public const TYPE_GUEST_REFUND = 'guest_refund';
+    public const TYPE_DISTRIBUTION = 'distribution';
+
+    public const TYPES = [
+        self::TYPE_RENT_INCOME,
+        self::TYPE_UTILITY_EXPENSE,
+        self::TYPE_SUPPLY_EXPENSE,
+        self::TYPE_GUEST_REFUND,
+        self::TYPE_DISTRIBUTION,
+    ];
+
+    /** Types that count as "income" in the estimated/real income totals. */
+    public const INCOME_TYPES = [self::TYPE_RENT_INCOME];
+
+    /** Types that count as "expense" in the estimated/real expense totals. */
+    public const EXPENSE_TYPES = [
+        self::TYPE_UTILITY_EXPENSE,
+        self::TYPE_SUPPLY_EXPENSE,
+        self::TYPE_GUEST_REFUND,
+    ];
+
+    // Status
+    public const STATUS_PENDING = 'pending';
+    public const STATUS_PAID = 'paid';
+
+    public const STATUSES = [self::STATUS_PENDING, self::STATUS_PAID];
+
+    // Payment methods
+    public const METHOD_CASH = 'cash';
+    public const METHOD_ETRANSFER = 'etransfer';
+
+    public const METHODS = [self::METHOD_CASH, self::METHOD_ETRANSFER];
+
+    // Partners (used for `paid_by` and `partner`)
+    public const PARTNER_LANDLORD = 'landlord';
+    public const PARTNER_MANAGER = 'manager';
+
+    public const PARTNERS = [self::PARTNER_LANDLORD, self::PARTNER_MANAGER];
+
+    /** User-facing names for the two partners (DB keys stay landlord/manager). */
+    public const PARTNER_LABELS = [
+        self::PARTNER_LANDLORD => 'Whitney',
+        self::PARTNER_MANAGER => 'Jonas',
+    ];
+
+    public static function partnerLabel(?string $partner): string
+    {
+        if ($partner === null || $partner === '') {
+            return '';
+        }
+
+        return self::PARTNER_LABELS[$partner] ?? ucfirst($partner);
+    }
+
+    protected $fillable = [
+        'type',
+        'amount',
+        'status',
+        'month',
+        'due_date',
+        'paid_at',
+        'payment_method',
+        'etransfer_email_id',
+        'paid_by',
+        'partner',
+        'assignment_id',
+        'utility_id',
+        'guest_id',
+        'description',
+        'notes',
+    ];
+
+    protected $casts = [
+        'amount' => 'decimal:2',
+        'month' => 'date',
+        'due_date' => 'date',
+        'paid_at' => 'datetime',
+    ];
+
+    public function assignment(): BelongsTo
+    {
+        return $this->belongsTo(Assignment::class, 'assignment_id');
+    }
+
+    public function utility(): BelongsTo
+    {
+        return $this->belongsTo(Utility::class, 'utility_id');
+    }
+
+    public function guest(): BelongsTo
+    {
+        return $this->belongsTo(Guest::class, 'guest_id');
+    }
+
+    public function etransferEmail(): BelongsTo
+    {
+        return $this->belongsTo(EtransferEmail::class, 'etransfer_email_id');
+    }
+
+    public function isPaid(): bool
+    {
+        return $this->status === self::STATUS_PAID;
+    }
+
+    public function isIncome(): bool
+    {
+        return in_array($this->type, self::INCOME_TYPES, true);
+    }
+
+    public function isExpense(): bool
+    {
+        return in_array($this->type, self::EXPENSE_TYPES, true);
+    }
+}

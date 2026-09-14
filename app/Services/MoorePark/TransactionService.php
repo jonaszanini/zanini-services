@@ -1,0 +1,171 @@
+<?php
+
+namespace App\Services\MoorePark;
+
+use App\Models\MoorePark\Transaction;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
+
+class TransactionService
+{
+    public static function markPaidValidationRules(): array
+    {
+        return [
+            'amount' => ['required', 'numeric', 'min:0.01', 'max:99999.99'],
+            'payment_method' => ['required', 'string', 'in:'.implode(',', Transaction::METHODS)],
+            'paid_date' => ['nullable', 'date'],
+        ];
+    }
+
+    public function markPaid(Transaction $transaction, array $data): Transaction
+    {
+        $paidAt = ! empty($data['paid_date'])
+            ? Carbon::parse($data['paid_date'])->endOfDay()
+            : now();
+
+        $paidAmount = round((float) $data['amount'], 2);
+        $dueAmount = round((float) $transaction->amount, 2);
+
+        return DB::transaction(function () use ($transaction, $data, $paidAt, $paidAmount, $dueAmount) {
+            $transaction->update([
+                'amount' => $paidAmount,
+                'status' => Transaction::STATUS_PAID,
+                'paid_at' => $paidAt,
+                'payment_method' => $data['payment_method'],
+                'etransfer_email_id' => null,
+            ]);
+
+            // Partial rent payment: leave the unpaid balance as a new pending line.
+            if (
+                $transaction->type === Transaction::TYPE_RENT_INCOME
+                && $dueAmount > $paidAmount
+            ) {
+                $remainder = round($dueAmount - $paidAmount, 2);
+
+                Transaction::create([
+                    'type' => Transaction::TYPE_RENT_INCOME,
+                    'amount' => $remainder,
+                    'status' => Transaction::STATUS_PENDING,
+                    'month' => $transaction->month,
+                    'due_date' => $transaction->due_date,
+                    'assignment_id' => $transaction->assignment_id,
+                    'description' => 'Rent balance remaining',
+                    'notes' => sprintf(
+                        'Balance after partial payment of $%s on %s (original due $%s).',
+                        number_format($paidAmount, 2),
+                        $paidAt->format('Y-m-d'),
+                        number_format($dueAmount, 2)
+                    ),
+                ]);
+            }
+
+            return $transaction->fresh();
+        });
+    }
+
+    /**
+     * Undo a paid rent line back to pending.
+     * If a partial-payment "Rent balance remaining" sibling is still pending,
+     * its amount is merged back onto this line and that sibling is deleted.
+     */
+    public function revertRentPayment(Transaction $transaction): Transaction
+    {
+        if ($transaction->type !== Transaction::TYPE_RENT_INCOME) {
+            throw new \InvalidArgumentException('Only rent payments can be reverted.');
+        }
+
+        if ($transaction->status !== Transaction::STATUS_PAID) {
+            throw new \InvalidArgumentException('Only paid rent can be reverted.');
+        }
+
+        return DB::transaction(function () use ($transaction) {
+            $amount = round((float) $transaction->amount, 2);
+
+            // Re-merge any unpaid balance left from a prior partial payment.
+            $balanceQuery = Transaction::query()
+                ->where('type', Transaction::TYPE_RENT_INCOME)
+                ->where('status', Transaction::STATUS_PENDING)
+                ->where('description', 'Rent balance remaining')
+                ->where('month', $transaction->month->toDateString())
+                ->where('id', '!=', $transaction->id);
+
+            if ($transaction->assignment_id) {
+                $balanceQuery->where('assignment_id', $transaction->assignment_id);
+            } else {
+                $balanceQuery->whereNull('assignment_id');
+            }
+
+            $balance = $balanceQuery->orderBy('id')->first();
+
+            if ($balance) {
+                $amount = round($amount + (float) $balance->amount, 2);
+                $balance->delete();
+            }
+
+            $transaction->update([
+                'amount' => $amount,
+                'status' => Transaction::STATUS_PENDING,
+                'paid_at' => null,
+                'payment_method' => null,
+                'etransfer_email_id' => null,
+            ]);
+
+            return $transaction->fresh();
+        });
+    }
+
+    public static function expenseValidationRules(): array
+    {
+        return [
+            'amount' => ['required', 'numeric', 'min:0.01', 'max:99999.99'],
+            'month' => ['required', 'date_format:Y-m-d'],
+            'description' => ['required', 'string', 'max:255'],
+            'paid_by' => ['nullable', 'string', 'in:'.implode(',', Transaction::PARTNERS)],
+            'status' => ['required', 'string', 'in:'.implode(',', Transaction::STATUSES)],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ];
+    }
+
+    public static function refundValidationRules(): array
+    {
+        return [
+            'guest_id' => ['required', 'exists:MoorePark_Guests,id'],
+            'amount' => ['required', 'numeric', 'min:0.01', 'max:99999.99'],
+            'month' => ['required', 'date_format:Y-m-d'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ];
+    }
+
+    public function createExpense(array $data): Transaction
+    {
+        $isPaid = $data['status'] === Transaction::STATUS_PAID;
+
+        return Transaction::create([
+            'type' => Transaction::TYPE_SUPPLY_EXPENSE,
+            'amount' => $data['amount'],
+            'status' => $data['status'],
+            'month' => Carbon::parse($data['month'])->startOfMonth(),
+            'due_date' => Carbon::parse($data['month'])->startOfMonth(),
+            'paid_at' => $isPaid ? now() : null,
+            'payment_method' => $isPaid ? Transaction::METHOD_CASH : null,
+            'paid_by' => $data['paid_by'] ?? null,
+            'description' => $data['description'],
+            'notes' => $data['notes'] ?? null,
+        ]);
+    }
+
+    public function createRefund(array $data): Transaction
+    {
+        return Transaction::create([
+            'type' => Transaction::TYPE_GUEST_REFUND,
+            'amount' => $data['amount'],
+            'status' => Transaction::STATUS_PAID,
+            'month' => Carbon::parse($data['month'])->startOfMonth(),
+            'paid_at' => now(),
+            'payment_method' => Transaction::METHOD_CASH,
+            'guest_id' => $data['guest_id'],
+            'description' => 'Guest refund',
+            'notes' => $data['notes'] ?? null,
+        ]);
+    }
+}

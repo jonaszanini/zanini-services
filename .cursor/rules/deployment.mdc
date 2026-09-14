@@ -1,0 +1,59 @@
+---
+description: Production deployment path, cache-clearing, and cron trigger notes for Zanini Services
+globs:
+alwaysApply: false
+---
+
+# Deployment notes — Zanini Services
+
+## Target
+
+- Domain: **zaniniservices.space** (Hostinger shared hosting).
+- Deploy root on the server (set in `.github/workflows/deploy.yml` as
+  `DEPLOY_ROOT`): `/home/<hostinger-username>/domains/zaniniservices.space/public_html`.
+  Replace `<hostinger-username>` with the real cPanel/hPanel username once
+  known — it is **not** `zaniniservices.space` itself.
+- The whole Laravel app (not just `public/`) is rsynced into that folder.
+  In Hostinger's hPanel, the domain's **Document Root must be pointed at
+  `public_html/public`** (not `public_html`) so Laravel's front controller
+  serves requests while `app/`, `.env`, etc. stay outside the web root's
+  effective document root.
+
+## CI/CD
+
+- `.github/workflows/deploy.yml` runs on every push to `main` (and
+  `workflow_dispatch`). It rsyncs the repo to `DEPLOY_ROOT` (excluding
+  `.git/`, `.github/`, `.env`, `node_modules/`, `storage/framework/`,
+  `storage/logs/`) then runs `.github/scripts/remote-laravel-deploy.sh` over
+  SSH, which does `composer install --no-dev`, `migrate --force`,
+  `config:cache`, `route:cache`, `view:cache`, `storage:link`, and fixes
+  `storage/`/`bootstrap/cache` permissions.
+- Required GitHub secrets: `SSH_KNOWN_HOSTS`, `SSH_PRIVATE_KEY`,
+  `SSH_HOST`, `SSH_PORT`, `SSH_USER`. Configure them on the `PROD`
+  environment.
+- `.env` is **not** synced by CI. It must exist on the server already
+  (create it once by hand from `.env.example`, then leave it — deploys never
+  touch it).
+
+## After every deploy (handled by the remote script, documented here for
+manual/debug use)
+
+```bash
+cd /home/<hostinger-username>/domains/zaniniservices.space/public_html
+php artisan config:clear && php artisan cache:clear
+php artisan view:clear
+composer install --no-dev --optimize-autoloader
+php artisan migrate --force
+php artisan config:cache
+php artisan route:cache
+php artisan view:cache
+```
+
+## Daily automations (no reliable crontab on shared hosting)
+
+- `GET /cron/run?token=CRON_HTTP_TOKEN` (throttled, token-gated — see
+  `App\Http\Controllers\CronController`) runs
+  `php artisan automations:run-daily` (`App\Console\Commands\RunDailyAutomations`).
+- Point an external scheduler (e.g. cron-job.org) at
+  `https://zaniniservices.space/cron/run?token=...` on whatever cadence the
+  registered jobs need (daily by default).

@@ -1,0 +1,60 @@
+<?php
+
+namespace Tests\Feature\MoorePark;
+
+use App\Models\MoorePark\Transaction;
+use Tests\IntegrationTestCase;
+use Tests\Support\ActsAsAdmin;
+
+class DashboardTest extends IntegrationTestCase
+{
+    use ActsAsAdmin;
+
+    public function test_guest_cannot_view_moore_park_dashboard(): void
+    {
+        $this->get(route('admin.moore-park.dashboard'))->assertRedirect(route('login'));
+    }
+
+    public function test_admin_can_view_moore_park_dashboard(): void
+    {
+        $this->actingAsAdmin()
+            ->get(route('admin.moore-park.dashboard'))
+            ->assertOk()
+            ->assertSee('Moore Park')
+            ->assertSee('Net Balance')
+            ->assertSee('Whitney')
+            ->assertSee('Jonas');
+    }
+
+    public function test_admin_can_log_a_partner_distribution(): void
+    {
+        $response = $this->actingAsAdmin()->post(route('admin.moore-park.dashboard.distributions.store'), [
+            'month' => now()->startOfMonth()->format('Y-m-d'),
+            'amount' => 1000,
+        ]);
+
+        $response->assertRedirect();
+        $response->assertSessionHas('flash_success');
+
+        $this->assertDatabaseHas('MoorePark_Transactions', [
+            'type' => Transaction::TYPE_DISTRIBUTION,
+            'partner' => Transaction::PARTNER_MANAGER,
+            'amount' => 1000.00,
+        ]);
+        $this->assertDatabaseHas('MoorePark_Transactions', [
+            'type' => Transaction::TYPE_DISTRIBUTION,
+            'partner' => Transaction::PARTNER_LANDLORD,
+            'amount' => 1222.22,
+        ]);
+    }
+
+    public function test_distribution_requires_a_positive_amount(): void
+    {
+        $this->actingAsAdmin()
+            ->post(route('admin.moore-park.dashboard.distributions.store'), [
+                'month' => now()->startOfMonth()->format('Y-m-d'),
+                'amount' => 0,
+            ])
+            ->assertSessionHasErrors('amount');
+    }
+}
