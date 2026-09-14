@@ -11,10 +11,6 @@
        class="mp-subnav__link {{ request()->routeIs('admin.moore-park.guests.*') ? 'is-active' : '' }}">
         Guests
     </a>
-    <a href="{{ route('admin.moore-park.transactions.index') }}"
-       class="mp-subnav__link {{ request()->routeIs('admin.moore-park.transactions.*') ? 'is-active' : '' }}">
-        Ledger
-    </a>
     <a href="{{ route('admin.moore-park.settings.index') }}"
        class="mp-subnav__link {{ request()->routeIs('admin.moore-park.settings.*') || request()->routeIs('admin.moore-park.etransfer-emails.*') || request()->routeIs('admin.moore-park.utilities.*') ? 'is-active' : '' }}">
         Settings

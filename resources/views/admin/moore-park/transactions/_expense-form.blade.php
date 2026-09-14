@@ -1,5 +1,5 @@
 {{--
-  Expense form for the Ledger modal.
+  Expense form for the Dashboard modal.
   Expects $month (Carbon or Y-m-d string).
 --}}
 @php

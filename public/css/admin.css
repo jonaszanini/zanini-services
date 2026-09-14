@@ -932,6 +932,10 @@ button.admin-fab {
 /* ------------------------------------------------------------------ */
 /* Stat grid (dashboard figures)                                       */
 /* ------------------------------------------------------------------ */
+.mp-dashboard-figures {
+  margin-top: 4px;
+}
+
 .admin-stat-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;

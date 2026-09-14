@@ -3,14 +3,12 @@
 namespace App\Http\Controllers\Admin\MoorePark;
 
 use App\Http\Controllers\Controller;
-use App\Models\MoorePark\Guest;
 use App\Models\MoorePark\Transaction;
 use App\Services\MoorePark\MonthlyInitializationService;
 use App\Services\MoorePark\TransactionService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
 
 class TransactionController extends Controller
 {
@@ -20,35 +18,9 @@ class TransactionController extends Controller
     ) {
     }
 
-    public function index(Request $request): View
+    public function index(Request $request): RedirectResponse
     {
-        $month = $request->query('month')
-            ? Carbon::parse($request->query('month'))->startOfMonth()
-            : now()->startOfMonth();
-
-        $query = Transaction::query()
-            ->with(['assignment.guest', 'assignment.room', 'utility', 'guest', 'etransferEmail'])
-            ->where('month', $month->toDateString());
-
-        if ($type = $request->query('type')) {
-            $query->where('type', $type);
-        }
-
-        if ($status = $request->query('status')) {
-            $query->where('status', $status);
-        }
-
-        $transactions = $query->orderByDesc('due_date')->orderByDesc('id')->paginate(20)->withQueryString();
-
-        return view('admin.moore-park.transactions.index', [
-            'transactions' => $transactions,
-            'month' => $month,
-            'typeFilter' => $type ?? '',
-            'statusFilter' => $status ?? '',
-            'canInitializeMonth' => $this->monthlyInitialization->hasPendingWorkForMonth($month),
-            'guests' => Guest::orderBy('name')->get(),
-            'openModal' => old('_modal', $request->query('modal')),
-        ]);
+        return redirect()->route('admin.moore-park.dashboard', $request->query());
     }
 
     public function initializeMonth(Request $request): RedirectResponse
@@ -67,12 +39,8 @@ class TransactionController extends Controller
             ? "Created {$result['rent_transactions_created']} rent and {$result['utility_transactions_created']} utility line(s) for {$monthLabel}."
             : "No new lines for {$monthLabel}. Active leases for that month may already be billed.";
 
-        $route = ($validated['redirect'] ?? 'transactions') === 'dashboard'
-            ? 'admin.moore-park.dashboard'
-            : 'admin.moore-park.transactions.index';
-
         return redirect()
-            ->route($route, ['month' => $monthParam])
+            ->route('admin.moore-park.dashboard', ['month' => $monthParam])
             ->with('flash_success', $message);
     }
 
@@ -82,9 +50,7 @@ class TransactionController extends Controller
 
         $this->transactions->markPaid($transaction, $validated);
 
-        return redirect()
-            ->route('admin.moore-park.transactions.index', ['month' => $transaction->month->format('Y-m-d')])
-            ->with('flash_success', 'Marked as paid.');
+        return $this->backToDashboard($transaction, 'Marked as paid.');
     }
 
     public function revertPaid(Transaction $transaction): RedirectResponse
@@ -93,21 +59,17 @@ class TransactionController extends Controller
             $transaction->type !== Transaction::TYPE_RENT_INCOME
             || $transaction->status !== Transaction::STATUS_PAID
         ) {
-            return redirect()
-                ->route('admin.moore-park.transactions.index', ['month' => $transaction->month->format('Y-m-d')])
-                ->with('flash_error', 'Only paid rent can be reverted.');
+            return $this->backToDashboard($transaction, 'Only paid rent can be reverted.', 'flash_error');
         }
 
         $this->transactions->revertRentPayment($transaction);
 
-        return redirect()
-            ->route('admin.moore-park.transactions.index', ['month' => $transaction->month->format('Y-m-d')])
-            ->with('flash_success', 'Rent payment reverted to pending.');
+        return $this->backToDashboard($transaction, 'Rent payment reverted to pending.');
     }
 
     public function createExpense(Request $request): RedirectResponse
     {
-        return redirect()->route('admin.moore-park.transactions.index', [
+        return redirect()->route('admin.moore-park.dashboard', [
             'month' => $request->query('month', now()->startOfMonth()->format('Y-m-d')),
             'modal' => 'expense',
         ]);
@@ -119,14 +81,12 @@ class TransactionController extends Controller
 
         $transaction = $this->transactions->createExpense($validated);
 
-        return redirect()
-            ->route('admin.moore-park.transactions.index', ['month' => $transaction->month->format('Y-m-d')])
-            ->with('flash_success', 'Expense logged.');
+        return $this->backToDashboard($transaction, 'Expense logged.');
     }
 
     public function createRefund(Request $request): RedirectResponse
     {
-        return redirect()->route('admin.moore-park.transactions.index', [
+        return redirect()->route('admin.moore-park.dashboard', [
             'month' => $request->query('month', now()->startOfMonth()->format('Y-m-d')),
             'modal' => 'refund',
         ]);
@@ -138,8 +98,13 @@ class TransactionController extends Controller
 
         $transaction = $this->transactions->createRefund($validated);
 
+        return $this->backToDashboard($transaction, 'Refund logged.');
+    }
+
+    protected function backToDashboard(Transaction $transaction, string $message, string $flash = 'flash_success'): RedirectResponse
+    {
         return redirect()
-            ->route('admin.moore-park.transactions.index', ['month' => $transaction->month->format('Y-m-d')])
-            ->with('flash_success', 'Refund logged.');
+            ->route('admin.moore-park.dashboard', ['month' => $transaction->month->format('Y-m-d')])
+            ->with($flash, $message);
     }
 }

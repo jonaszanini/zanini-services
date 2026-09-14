@@ -131,7 +131,7 @@
     @if ($assignment->isActive())
         <div class="admin-card admin-card--narrow">
             <div class="admin-card__title">End This Assignment</div>
-            <p class="admin-form-help">Use this if the guest is moving out now (or already left). Any held deposit is released and should be refunded manually via the Ledger if applicable.</p>
+            <p class="admin-form-help">Use this if the guest is moving out now (or already left). Any held deposit is released and should be refunded manually via the Dashboard if applicable.</p>
             <form method="POST" action="{{ route('admin.moore-park.assignments.end', $assignment) }}" onsubmit="return confirm('End this assignment now?');">
                 @csrf
                 <button type="submit" class="admin-btn admin-btn--danger">End Assignment Now</button>

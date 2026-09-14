@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\MoorePark;
 
 use App\Http\Controllers\Controller;
+use App\Models\MoorePark\Guest;
 use App\Models\MoorePark\Transaction;
 use App\Services\MoorePark\MonthlyInitializationService;
 use App\Services\MoorePark\SplitEngineService;
@@ -22,11 +23,29 @@ class DashboardController extends Controller
     public function index(Request $request): View
     {
         $month = $this->resolveMonth($request);
+        $typeFilter = (string) $request->query('type', '');
+        $statusFilter = (string) $request->query('status', '');
+
+        $query = Transaction::query()
+            ->with(['assignment.guest', 'assignment.room', 'utility', 'guest', 'etransferEmail'])
+            ->where('month', $month->toDateString());
+
+        if ($typeFilter !== '') {
+            $query->where('type', $typeFilter);
+        }
+
+        if ($statusFilter !== '') {
+            $query->where('status', $statusFilter);
+        }
 
         return view('admin.moore-park.dashboard.index', [
             'month' => $month,
             'figures' => $this->splitEngine->calculateForMonth($month),
+            'transactions' => $query->orderByDesc('due_date')->orderByDesc('id')->paginate(20)->withQueryString(),
+            'typeFilter' => $typeFilter,
+            'statusFilter' => $statusFilter,
             'canInitializeMonth' => $this->monthlyInitialization->hasPendingWorkForMonth($month),
+            'guests' => Guest::orderBy('name')->get(),
             'openModal' => old('_modal', $request->query('modal')),
             'partnerConstants' => [
                 'landlord' => Transaction::PARTNER_LANDLORD,
@@ -56,12 +75,8 @@ class DashboardController extends Controller
             return back()->withErrors(['amount' => $e->getMessage()])->withInput();
         }
 
-        $route = ($validated['redirect'] ?? 'dashboard') === 'transactions'
-            ? 'admin.moore-park.transactions.index'
-            : 'admin.moore-park.dashboard';
-
         return redirect()
-            ->route($route, ['month' => $month->format('Y-m-d')])
+            ->route('admin.moore-park.dashboard', ['month' => $month->format('Y-m-d')])
             ->with('flash_success', sprintf(
                 'Distribution logged: %s received $%s, %s share auto-calculated as $%s (total pool $%s).',
                 Transaction::partnerLabel(Transaction::PARTNER_MANAGER),

@@ -1,5 +1,5 @@
 {{--
-  Guest refund form for the Ledger modal.
+  Guest refund form for the Dashboard modal.
   Expects $month and $guests.
 --}}
 @php

@@ -1,5 +1,5 @@
 {{--
-  Partner distribution form (Dashboard + Ledger modal).
+  Partner distribution form (Dashboard modal).
   Expects $month and $redirect (dashboard|transactions).
 --}}
 @php
