@@ -6,6 +6,7 @@ use App\Models\MoorePark\Assignment;
 use App\Models\MoorePark\Deposit;
 use App\Models\MoorePark\Guest;
 use App\Models\MoorePark\Room;
+use Carbon\Carbon;
 use Tests\IntegrationTestCase;
 use Tests\Support\ActsAsAdmin;
 
@@ -142,6 +143,8 @@ class AssignmentsTest extends IntegrationTestCase
 
     public function test_short_term_assignment_can_use_a_daily_rate(): void
     {
+        Carbon::setTestNow('2026-09-14');
+
         $room = Room::factory()->create(['rent_amount' => 900]);
         $guest = Guest::factory()->create(['name' => 'Ankit']);
 
@@ -172,6 +175,13 @@ class AssignmentsTest extends IntegrationTestCase
             'start_date' => '2026-08-21',
             'end_date' => '2026-09-03',
         ]);
+
+        $this->assertDatabaseHas('MoorePark_Assignments', [
+            'guest_id' => $guest->id,
+            'status' => Assignment::STATUS_ENDED,
+        ]);
+
+        Carbon::setTestNow();
     }
 
     public function test_short_term_daily_assignment_requires_a_daily_rate(): void
@@ -255,5 +265,66 @@ class AssignmentsTest extends IntegrationTestCase
             'is_long_term' => 1,
             'monthly_rent' => 450,
         ]);
+    }
+
+    public function test_past_short_term_stay_does_not_occupy_the_room(): void
+    {
+        Carbon::setTestNow('2026-09-14');
+
+        $room = Room::factory()->create(['name' => '1B Unique', 'floor' => Room::FLOOR_FIRST]);
+        $guest = Guest::factory()->create(['name' => 'Ankit Past Stay']);
+
+        Assignment::factory()->create([
+            'room_id' => $room->id,
+            'guest_id' => $guest->id,
+            'start_date' => '2026-08-21',
+            'end_date' => '2026-09-03',
+            'is_long_term' => false,
+            'rent_pricing_mode' => Assignment::PRICING_DAILY,
+            'daily_rent' => 30,
+            'status' => Assignment::STATUS_ACTIVE,
+        ]);
+
+        $this->actingAsAdmin()
+            ->get(route('admin.moore-park.rooms.index'))
+            ->assertOk()
+            ->assertSee('1B Unique')
+            ->assertSee('Vacant')
+            ->assertDontSee('Occupied')
+            ->assertDontSee('Ankit Past Stay');
+
+        $this->assertDatabaseHas('MoorePark_Assignments', [
+            'guest_id' => $guest->id,
+            'status' => Assignment::STATUS_ENDED,
+        ]);
+
+        Carbon::setTestNow();
+    }
+
+    public function test_current_short_term_stay_still_occupies_the_room(): void
+    {
+        Carbon::setTestNow('2026-08-25');
+
+        $room = Room::factory()->create(['name' => '1B Current', 'floor' => Room::FLOOR_FIRST]);
+        $guest = Guest::factory()->create(['name' => 'Ankit Current Stay']);
+
+        Assignment::factory()->create([
+            'room_id' => $room->id,
+            'guest_id' => $guest->id,
+            'start_date' => '2026-08-21',
+            'end_date' => '2026-09-03',
+            'is_long_term' => false,
+            'rent_pricing_mode' => Assignment::PRICING_DAILY,
+            'daily_rent' => 30,
+            'status' => Assignment::STATUS_ACTIVE,
+        ]);
+
+        $this->actingAsAdmin()
+            ->get(route('admin.moore-park.rooms.index'))
+            ->assertOk()
+            ->assertSee('Occupied')
+            ->assertSee('Ankit Current Stay');
+
+        Carbon::setTestNow();
     }
 }

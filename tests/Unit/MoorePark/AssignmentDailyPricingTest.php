@@ -40,4 +40,14 @@ class AssignmentDailyPricingTest extends TestCase
         $this->assertSame(1, $assignment->nightsInMonth(Carbon::create(2026, 8, 1)));
         $this->assertEquals(30.0, $assignment->dailyRentForMonth(Carbon::create(2026, 8, 1)));
     }
+
+    public function test_past_move_out_means_the_stay_has_already_ended(): void
+    {
+        $this->assertTrue(Assignment::stayHasAlreadyEnded('2026-08-21', '2026-09-03', '2026-09-14'));
+        $this->assertTrue(Assignment::stayHasAlreadyEnded('2026-08-21', '2026-09-03', '2026-09-03'));
+        $this->assertFalse(Assignment::stayHasAlreadyEnded('2026-08-21', '2026-09-03', '2026-09-02'));
+        $this->assertFalse(Assignment::stayHasAlreadyEnded('2026-08-21', '2026-08-21', '2026-08-21'));
+        $this->assertTrue(Assignment::stayHasAlreadyEnded('2026-08-21', '2026-08-21', '2026-08-22'));
+        $this->assertFalse(Assignment::stayHasAlreadyEnded('2026-08-21', null, '2026-09-14'));
+    }
 }

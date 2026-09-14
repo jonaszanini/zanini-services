@@ -49,7 +49,7 @@ class Room extends Model
 
     public function currentAssignments(): HasMany
     {
-        return $this->assignments()->where('status', Assignment::STATUS_ACTIVE);
+        return $this->assignments()->currentlyOccupying();
     }
 
     public function currentAssignment(): ?Assignment

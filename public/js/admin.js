@@ -475,11 +475,24 @@
     refresh();
   }
 
+  function initDetailsClose() {
+    document.querySelectorAll("[data-details-close]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var details = btn.closest("details");
+
+        if (details) {
+          details.open = false;
+        }
+      });
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     initSidebarToggle();
     initPasswordToggles();
     initCurrencyMasks();
     initModals();
     initAssignmentPricingForm();
+    initDetailsClose();
   });
 })();

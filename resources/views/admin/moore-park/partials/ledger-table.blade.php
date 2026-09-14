@@ -152,7 +152,10 @@
                                                 <option value="{{ \App\Models\MoorePark\Transaction::METHOD_CASH }}">Cash</option>
                                             </select>
                                         </div>
-                                        <button type="submit" class="admin-btn admin-btn--primary admin-btn--sm admin-btn--block">Confirm</button>
+                                        <div class="admin-form-actions">
+                                            <button type="submit" class="admin-btn admin-btn--primary admin-btn--sm">Confirm</button>
+                                            <button type="button" class="admin-btn admin-btn--ghost admin-btn--sm" data-details-close>Cancel</button>
+                                        </div>
                                     </form>
                                 </details>
                             @elseif (

@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Admin\MoorePark;
 
 use App\Http\Controllers\Controller;
-use App\Models\MoorePark\Assignment;
 use App\Models\MoorePark\Room;
+use App\Services\MoorePark\AssignmentService;
 use App\Services\MoorePark\RoomService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -12,15 +12,19 @@ use Illuminate\View\View;
 
 class RoomController extends Controller
 {
-    public function __construct(protected RoomService $rooms)
-    {
+    public function __construct(
+        protected RoomService $rooms,
+        protected AssignmentService $assignments
+    ) {
     }
 
     public function index(): View
     {
+        $this->assignments->expireCompletedStays();
+
         $rooms = Room::query()
             ->with(['assignments' => function ($query) {
-                $query->where('status', Assignment::STATUS_ACTIVE)->with('guest');
+                $query->currentlyOccupying()->with('guest');
             }])
             ->orderBy('floor')
             ->orderBy('name')

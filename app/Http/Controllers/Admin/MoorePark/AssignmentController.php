@@ -19,7 +19,9 @@ class AssignmentController extends Controller
 
     public function create(Request $request): View
     {
-        $assignedGuestIds = Assignment::where('status', Assignment::STATUS_ACTIVE)->pluck('guest_id');
+        $this->assignments->expireCompletedStays();
+
+        $assignedGuestIds = Assignment::currentlyOccupying()->pluck('guest_id');
 
         return view('admin.moore-park.assignments.create', [
             'assignment' => new Assignment([

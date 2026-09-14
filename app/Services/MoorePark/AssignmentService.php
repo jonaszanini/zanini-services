@@ -127,7 +127,10 @@ class AssignmentService
                 'rent_pricing_mode' => $pricing['rent_pricing_mode'],
                 'period_rent' => $pricing['period_rent'],
                 'daily_rent' => $pricing['daily_rent'],
-                'status' => Assignment::STATUS_ACTIVE,
+                'status' => Assignment::stayHasAlreadyEnded(
+                    $data['start_date'],
+                    $isLongTerm ? null : ($data['end_date'] ?? null)
+                ) ? Assignment::STATUS_ENDED : Assignment::STATUS_ACTIVE,
             ]);
 
             if ($paidUpfront) {
@@ -149,15 +152,22 @@ class AssignmentService
         $pricing = $this->resolvePricing($data, $assignment->room, $isLongTerm, $assignment);
 
         return DB::transaction(function () use ($assignment, $data, $isLongTerm, $paidUpfront, $pricing) {
-            $assignment->update([
-                'end_date' => $isLongTerm ? null : ($data['end_date'] ?? null),
+            $endDate = $isLongTerm ? null : ($data['end_date'] ?? null);
+            $updates = [
+                'end_date' => $endDate,
                 'is_long_term' => $isLongTerm,
                 'paid_last_month_upfront' => $paidUpfront,
                 'monthly_rent' => $pricing['monthly_rent'],
                 'rent_pricing_mode' => $pricing['rent_pricing_mode'],
                 'period_rent' => $pricing['period_rent'],
                 'daily_rent' => $pricing['daily_rent'],
-            ]);
+            ];
+
+            if (Assignment::stayHasAlreadyEnded($assignment->start_date, $endDate)) {
+                $updates['status'] = Assignment::STATUS_ENDED;
+            }
+
+            $assignment->update($updates);
 
             $deposit = $assignment->deposit;
 
@@ -173,6 +183,17 @@ class AssignmentService
 
             return $assignment;
         });
+    }
+
+    /**
+     * Mark active assignments as ended once their move-out date has passed,
+     * so rooms show vacant without a manual End Assignment click.
+     */
+    public function expireCompletedStays($on = null): int
+    {
+        return Assignment::query()->dueToEnd($on)->update([
+            'status' => Assignment::STATUS_ENDED,
+        ]);
     }
 
     /**

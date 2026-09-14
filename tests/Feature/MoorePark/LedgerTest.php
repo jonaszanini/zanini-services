@@ -30,7 +30,9 @@ class LedgerTest extends IntegrationTestCase
             ->assertSee('+ Partner Draw')
             ->assertSee('Log an expense')
             ->assertSee('Log a guest refund')
-            ->assertSee('Log a Partner Distribution');
+            ->assertSee('Log a Partner Distribution')
+            ->assertSee('Confirm')
+            ->assertSee('Cancel');
     }
 
     public function test_legacy_ledger_url_redirects_to_the_dashboard(): void

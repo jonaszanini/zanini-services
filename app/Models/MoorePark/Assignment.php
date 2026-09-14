@@ -3,6 +3,7 @@
 namespace App\Models\MoorePark;
 
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -170,6 +171,59 @@ class Assignment extends Model
     public function isActive(): bool
     {
         return $this->status === self::STATUS_ACTIVE;
+    }
+
+    /**
+     * True when the guest is in the room today. Move-out day of a multi-night
+     * stay is vacant (hotel-style: [start, end)). A same-day stay occupies
+     * that one date.
+     */
+    public static function stayHasAlreadyEnded($startDate, $endDate, $on = null): bool
+    {
+        if (! $endDate) {
+            return false;
+        }
+
+        $on = Carbon::parse($on ?? now())->startOfDay();
+        $start = Carbon::parse($startDate)->startOfDay();
+        $end = Carbon::parse($endDate)->startOfDay();
+
+        if ($end->lessThan($on)) {
+            return true;
+        }
+
+        return $end->equalTo($on) && $end->greaterThan($start);
+    }
+
+    public function scopeCurrentlyOccupying(Builder $query, $on = null): Builder
+    {
+        $on = Carbon::parse($on ?? now())->toDateString();
+
+        return $query->where('status', self::STATUS_ACTIVE)
+            ->whereDate('start_date', '<=', $on)
+            ->where(function ($q) use ($on) {
+                $q->whereNull('end_date')
+                    ->orWhereDate('end_date', '>', $on)
+                    ->orWhere(function ($sameDay) use ($on) {
+                        $sameDay->whereColumn('start_date', 'end_date')
+                            ->whereDate('end_date', '=', $on);
+                    });
+            });
+    }
+
+    public function scopeDueToEnd(Builder $query, $on = null): Builder
+    {
+        $on = Carbon::parse($on ?? now())->toDateString();
+
+        return $query->where('status', self::STATUS_ACTIVE)
+            ->whereNotNull('end_date')
+            ->where(function ($q) use ($on) {
+                $q->whereDate('end_date', '<', $on)
+                    ->orWhere(function ($checkoutDay) use ($on) {
+                        $checkoutDay->whereDate('end_date', '=', $on)
+                            ->whereColumn('end_date', '>', 'start_date');
+                    });
+            });
     }
 
     /**
