@@ -22,6 +22,20 @@ if [ ! -f .env ]; then
   exit 1
 fi
 
+# rsync excludes storage/framework/ and storage/logs/ so runtime files are
+# not overwritten. Those directories must still exist for artisan cache/view
+# commands (missing compiled-view path becomes "View path not found").
+echo "[deploy] Ensuring storage and bootstrap cache directories exist..."
+mkdir -p \
+  bootstrap/cache \
+  storage/app/public \
+  storage/framework/cache/data \
+  storage/framework/sessions \
+  storage/framework/testing \
+  storage/framework/views \
+  storage/logs
+chmod -R ug+rwx storage bootstrap/cache || true
+
 echo "[deploy] Clearing stale caches before migrating..."
 "${PHP_BIN}" artisan config:clear
 "${PHP_BIN}" artisan cache:clear
