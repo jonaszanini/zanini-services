@@ -107,17 +107,17 @@
                                     ${{ number_format($transaction->amount, 2) }}
                                 @endif
                             </td>
-                            <td>
-                                <span class="admin-badge admin-badge--{{ $transaction->status }}">{{ ucfirst($transaction->status) }}</span>
+                            <td class="mp-ledger-status">
                                 @if ($transaction->isPaid() && $transaction->payment_method)
-                                    <div class="admin-form-help">
+                                    <span class="mp-ledger-status__meta">
                                         {{ ucfirst($transaction->payment_method) }}
                                         @if ($transaction->paid_at)
                                             &middot; {{ $transaction->paid_at->format('M j, Y') }}
                                         @endif
                                         @if ($transaction->etransferEmail) &middot; {{ $transaction->etransferEmail->email }} @endif
-                                    </div>
+                                    </span>
                                 @endif
+                                <span class="admin-badge admin-badge--{{ $transaction->status }}">{{ ucfirst($transaction->status) }}</span>
                             </td>
                             <td>
                                 @if ($transaction->status === \App\Models\MoorePark\Transaction::STATUS_PENDING)
