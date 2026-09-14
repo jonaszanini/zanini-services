@@ -183,7 +183,7 @@
                                         onsubmit="return confirm('Revert this rent payment back to pending?');"
                                     >
                                         @csrf
-                                        <button type="submit" class="admin-btn admin-btn--ghost admin-btn--sm">Revert</button>
+                                        <button type="submit" class="mp-ledger-mark-paid">Revert</button>
                                     </form>
                                 @endif
                             </td>
