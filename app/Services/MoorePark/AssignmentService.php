@@ -10,6 +10,11 @@ use Illuminate\Validation\Rule;
 
 class AssignmentService
 {
+    public function __construct(
+        protected MonthlyInitializationService $monthlyInitialization
+    ) {
+    }
+
     public static function creationValidationRules(): array
     {
         return [
@@ -141,6 +146,8 @@ class AssignmentService
                 ]);
             }
 
+            $this->billShortTermStay($assignment);
+
             return $assignment;
         });
     }
@@ -181,6 +188,8 @@ class AssignmentService
                 $deposit->update(['amount' => $data['deposit_amount']]);
             }
 
+            $this->billShortTermStay($assignment->fresh());
+
             return $assignment;
         });
     }
@@ -219,6 +228,13 @@ class AssignmentService
 
             return $assignment;
         });
+    }
+
+    protected function billShortTermStay(Assignment $assignment): void
+    {
+        if ($assignment->isDailyPricing() || $assignment->isWholePeriodPricing()) {
+            $this->monthlyInitialization->ensureRentForAssignment($assignment);
+        }
     }
 
     /**

@@ -74,78 +74,134 @@ class MonthlyInitializationService
         return $created;
     }
 
+    /**
+     * Create any missing daily / flat-stay rent lines that overlap this month.
+     * Ended stays are included so a past booking still appears on the ledger.
+     */
+    public function ensureShortTermRentForMonth(Carbon $month): int
+    {
+        $monthStart = $month->copy()->startOfMonth();
+        $monthEnd = $monthStart->copy()->endOfMonth();
+        $created = 0;
+
+        $this->assignmentsOverlapping($monthStart, $monthEnd)
+            ->whereIn('rent_pricing_mode', [Assignment::PRICING_DAILY, Assignment::PRICING_WHOLE_PERIOD])
+            ->with('deposit')
+            ->each(function (Assignment $assignment) use ($monthStart, $monthEnd, &$created) {
+                if ($this->createRentForAssignmentMonth($assignment, $monthStart, $monthEnd)) {
+                    $created++;
+                }
+            });
+
+        return $created;
+    }
+
+    /**
+     * Bill every month a short-term stay covers (used when the assignment is created).
+     */
+    public function ensureRentForAssignment(Assignment $assignment): int
+    {
+        if ($assignment->isWholePeriodPricing()) {
+            $monthStart = $assignment->start_date->copy()->startOfMonth();
+
+            return $this->createRentForAssignmentMonth(
+                $assignment,
+                $monthStart,
+                $monthStart->copy()->endOfMonth()
+            ) ? 1 : 0;
+        }
+
+        if (! $assignment->isDailyPricing()) {
+            return 0;
+        }
+
+        $cursor = $assignment->start_date->copy()->startOfMonth();
+        $last = ($assignment->end_date ?? now())->copy()->startOfMonth();
+        $created = 0;
+
+        while ($cursor->lessThanOrEqualTo($last)) {
+            if ($this->createRentForAssignmentMonth($assignment, $cursor->copy(), $cursor->copy()->endOfMonth())) {
+                $created++;
+            }
+
+            $cursor->addMonth();
+        }
+
+        return $created;
+    }
+
     protected function initializeRent(Carbon $monthStart, Carbon $monthEnd): int
     {
         $created = 0;
 
-        $this->activeAssignmentsOverlapping($monthStart, $monthEnd)
+        $this->assignmentsOverlapping($monthStart, $monthEnd)
             ->with('deposit')
             ->each(function (Assignment $assignment) use ($monthStart, $monthEnd, &$created) {
-                if ($assignment->isWholePeriodPricing()) {
-                    if ($this->createWholePeriodRentIfNeeded($assignment, $monthStart)) {
-                        $created++;
-                    }
-
-                    return;
+                if ($this->createRentForAssignmentMonth($assignment, $monthStart, $monthEnd)) {
+                    $created++;
                 }
-
-                $existing = Transaction::where('type', Transaction::TYPE_RENT_INCOME)
-                    ->where('assignment_id', $assignment->id)
-                    ->where('month', $monthStart->toDateString())
-                    ->first();
-
-                if ($existing) {
-                    return;
-                }
-
-                $amount = $assignment->rentAmountForMonth($monthStart);
-
-                if ($amount <= 0) {
-                    return;
-                }
-
-                $isFinalMonth = $assignment->end_date
-                    && $assignment->end_date->between($monthStart, $monthEnd);
-
-                $deposit = $assignment->deposit;
-                $description = $this->rentDescription($assignment, $monthStart);
-
-                if ($isFinalMonth && $deposit && $deposit->isHeld()) {
-                    // Assumption for v1: the held deposit fully covers the
-                    // final prorated rent (this is the normal case - the
-                    // deposit was collected as one month's rent up front).
-                    $transaction = Transaction::create([
-                        'type' => Transaction::TYPE_RENT_INCOME,
-                        'amount' => $amount,
-                        'status' => Transaction::STATUS_PAID,
-                        'month' => $monthStart,
-                        'due_date' => $monthStart,
-                        'paid_at' => now(),
-                        'assignment_id' => $assignment->id,
-                        'description' => 'Final month rent - covered by last-month deposit',
-                    ]);
-
-                    $deposit->update([
-                        'status' => Deposit::STATUS_APPLIED,
-                        'applied_transaction_id' => $transaction->id,
-                        'applied_at' => now(),
-                    ]);
-                } else {
-                    Transaction::create([
-                        'type' => Transaction::TYPE_RENT_INCOME,
-                        'amount' => $amount,
-                        'status' => Transaction::STATUS_PENDING,
-                        'month' => $monthStart,
-                        'due_date' => $monthStart,
-                        'assignment_id' => $assignment->id,
-                        'description' => $description,
-                    ]);
-                }
-
-                $created++;
             });
 
         return $created;
+    }
+
+    protected function createRentForAssignmentMonth(Assignment $assignment, Carbon $monthStart, Carbon $monthEnd): bool
+    {
+        if ($assignment->isWholePeriodPricing()) {
+            return $this->createWholePeriodRentIfNeeded($assignment, $monthStart);
+        }
+
+        $existing = Transaction::where('type', Transaction::TYPE_RENT_INCOME)
+            ->where('assignment_id', $assignment->id)
+            ->where('month', $monthStart->toDateString())
+            ->first();
+
+        if ($existing) {
+            return false;
+        }
+
+        $amount = $assignment->rentAmountForMonth($monthStart);
+
+        if ($amount <= 0) {
+            return false;
+        }
+
+        $isFinalMonth = $assignment->end_date
+            && $assignment->end_date->between($monthStart, $monthEnd);
+
+        $deposit = $assignment->deposit;
+        $description = $this->rentDescription($assignment, $monthStart);
+
+        if ($isFinalMonth && $deposit && $deposit->isHeld()) {
+            $transaction = Transaction::create([
+                'type' => Transaction::TYPE_RENT_INCOME,
+                'amount' => $amount,
+                'status' => Transaction::STATUS_PAID,
+                'month' => $monthStart,
+                'due_date' => $monthStart,
+                'paid_at' => now(),
+                'assignment_id' => $assignment->id,
+                'description' => 'Final month rent - covered by last-month deposit',
+            ]);
+
+            $deposit->update([
+                'status' => Deposit::STATUS_APPLIED,
+                'applied_transaction_id' => $transaction->id,
+                'applied_at' => now(),
+            ]);
+        } else {
+            Transaction::create([
+                'type' => Transaction::TYPE_RENT_INCOME,
+                'amount' => $amount,
+                'status' => Transaction::STATUS_PENDING,
+                'month' => $monthStart,
+                'due_date' => $monthStart,
+                'assignment_id' => $assignment->id,
+                'description' => $description,
+            ]);
+        }
+
+        return true;
     }
 
     /**
@@ -189,7 +245,7 @@ class MonthlyInitializationService
     {
         $pending = false;
 
-        $this->activeAssignmentsOverlapping($monthStart, $monthEnd)
+        $this->assignmentsOverlapping($monthStart, $monthEnd)
             ->each(function (Assignment $assignment) use ($monthStart, &$pending) {
                 if ($assignment->isWholePeriodPricing()) {
                     if ($this->needsWholePeriodRent($assignment, $monthStart)) {
@@ -253,10 +309,10 @@ class MonthlyInitializationService
         return (float) $assignment->period_rent > 0;
     }
 
-    protected function activeAssignmentsOverlapping(Carbon $monthStart, Carbon $monthEnd): Builder
+    protected function assignmentsOverlapping(Carbon $monthStart, Carbon $monthEnd): Builder
     {
         return Assignment::query()
-            ->where('status', Assignment::STATUS_ACTIVE)
+            ->whereIn('status', [Assignment::STATUS_ACTIVE, Assignment::STATUS_ENDED])
             ->where('start_date', '<=', $monthEnd)
             ->where(function ($query) use ($monthStart) {
                 $query->whereNull('end_date')->orWhere('end_date', '>=', $monthStart);

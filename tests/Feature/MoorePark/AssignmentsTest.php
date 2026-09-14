@@ -6,6 +6,7 @@ use App\Models\MoorePark\Assignment;
 use App\Models\MoorePark\Deposit;
 use App\Models\MoorePark\Guest;
 use App\Models\MoorePark\Room;
+use App\Models\MoorePark\Transaction;
 use Carbon\Carbon;
 use Tests\IntegrationTestCase;
 use Tests\Support\ActsAsAdmin;
@@ -179,6 +180,19 @@ class AssignmentsTest extends IntegrationTestCase
         $this->assertDatabaseHas('MoorePark_Assignments', [
             'guest_id' => $guest->id,
             'status' => Assignment::STATUS_ENDED,
+        ]);
+
+        $this->assertDatabaseHas('MoorePark_Transactions', [
+            'type' => Transaction::TYPE_RENT_INCOME,
+            'amount' => 330,
+            'month' => '2026-08-01',
+            'description' => 'Daily rent - 11 nights × $30.00',
+        ]);
+        $this->assertDatabaseHas('MoorePark_Transactions', [
+            'type' => Transaction::TYPE_RENT_INCOME,
+            'amount' => 60,
+            'month' => '2026-09-01',
+            'description' => 'Daily rent - 2 nights × $30.00',
         ]);
 
         Carbon::setTestNow();

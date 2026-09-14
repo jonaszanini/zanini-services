@@ -149,6 +149,29 @@ class MonthlyInitializationTest extends IntegrationTestCase
         $this->assertDatabaseCount('MoorePark_Transactions', 2);
     }
 
+    public function test_ended_daily_stay_is_still_billed_when_the_month_is_initialized(): void
+    {
+        $assignment = Assignment::factory()->create([
+            'monthly_rent' => 900,
+            'rent_pricing_mode' => Assignment::PRICING_DAILY,
+            'daily_rent' => 30,
+            'period_rent' => null,
+            'start_date' => Carbon::create(2026, 8, 21),
+            'end_date' => Carbon::create(2026, 9, 3),
+            'is_long_term' => false,
+            'status' => Assignment::STATUS_ENDED,
+        ]);
+
+        $service = app(MonthlyInitializationService::class);
+
+        $this->assertSame(1, $service->runForMonth(Carbon::create(2026, 8, 1))['rent_transactions_created']);
+        $this->assertDatabaseHas('MoorePark_Transactions', [
+            'assignment_id' => $assignment->id,
+            'amount' => 330,
+            'month' => '2026-08-01',
+        ]);
+    }
+
     public function test_variable_amount_utility_creates_a_zero_pending_line(): void
     {
         Utility::factory()->create([

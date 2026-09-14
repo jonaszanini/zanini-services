@@ -23,6 +23,7 @@ class DashboardController extends Controller
     public function index(Request $request): View
     {
         $month = $this->resolveMonth($request);
+        $this->monthlyInitialization->ensureShortTermRentForMonth($month);
         $typeFilter = (string) $request->query('type', '');
         $statusFilter = (string) $request->query('status', '');
 
