@@ -23,7 +23,8 @@ class DashboardTest extends IntegrationTestCase
             ->assertSee('Moore Park')
             ->assertSee('Net Balance')
             ->assertSee('Whitney')
-            ->assertSee('Jonas');
+            ->assertSee('Jonas')
+            ->assertSee('Initialize');
     }
 
     public function test_admin_can_log_a_partner_distribution(): void

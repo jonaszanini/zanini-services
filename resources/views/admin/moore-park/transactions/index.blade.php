@@ -23,6 +23,9 @@
         <a href="{{ route('admin.moore-park.transactions.index', ['month' => $prevMonth, 'type' => $typeFilter, 'status' => $statusFilter]) }}" class="admin-btn admin-btn--ghost admin-btn--sm">&larr; Prev</a>
         <div class="admin-month-nav__label">{{ $month->format('F Y') }}</div>
         <a href="{{ route('admin.moore-park.transactions.index', ['month' => $nextMonth, 'type' => $typeFilter, 'status' => $statusFilter]) }}" class="admin-btn admin-btn--ghost admin-btn--sm">Next &rarr;</a>
+        <div class="admin-month-nav__init">
+            @include('admin.moore-park.partials.initialize-month-button', ['month' => $month, 'redirect' => 'transactions'])
+        </div>
     </div>
 
     <div class="admin-card">
@@ -185,7 +188,9 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="admin-table__empty">No transactions for {{ $month->format('F Y') }} yet.</td>
+                            <td colspan="5" class="admin-table__empty">
+                                No transactions for {{ $month->format('F Y') }} yet. Use Initialize {{ $month->format('F') }} above to create rent and utility lines.
+                            </td>
                         </tr>
                     @endforelse
                 </tbody>

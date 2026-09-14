@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\MoorePark;
 use App\Http\Controllers\Controller;
 use App\Models\MoorePark\Guest;
 use App\Models\MoorePark\Transaction;
+use App\Services\MoorePark\MonthlyInitializationService;
 use App\Services\MoorePark\TransactionService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -43,6 +44,31 @@ class TransactionController extends Controller
             'typeFilter' => $type ?? '',
             'statusFilter' => $status ?? '',
         ]);
+    }
+
+    public function initializeMonth(Request $request, MonthlyInitializationService $initializer): RedirectResponse
+    {
+        $validated = $request->validate([
+            'month' => ['required', 'date'],
+            'redirect' => ['nullable', 'in:dashboard,transactions'],
+        ]);
+
+        $result = $initializer->runForMonth(Carbon::parse($validated['month']));
+        $monthLabel = $result['month']->format('F Y');
+        $created = $result['rent_transactions_created'] + $result['utility_transactions_created'];
+        $monthParam = $result['month']->format('Y-m-d');
+
+        $message = $created > 0
+            ? "Created {$result['rent_transactions_created']} rent and {$result['utility_transactions_created']} utility line(s) for {$monthLabel}."
+            : "No new lines for {$monthLabel}. Active leases for that month may already be billed.";
+
+        $route = ($validated['redirect'] ?? 'transactions') === 'dashboard'
+            ? 'admin.moore-park.dashboard'
+            : 'admin.moore-park.transactions.index';
+
+        return redirect()
+            ->route($route, ['month' => $monthParam])
+            ->with('flash_success', $message);
     }
 
     public function markPaid(Request $request, Transaction $transaction): RedirectResponse

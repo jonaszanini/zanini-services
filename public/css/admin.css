@@ -862,6 +862,7 @@ p {
 
 .admin-month-nav {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -871,6 +872,16 @@ p {
 .admin-month-nav__label {
   font-weight: 700;
   font-size: 16px;
+}
+
+.admin-month-nav__init,
+.mp-initialize-month {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.admin-month-nav__init {
+  flex: 1 0 100%;
 }
 
 @media (min-width: 640px) {

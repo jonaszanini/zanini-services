@@ -16,6 +16,9 @@
         <a href="{{ route('admin.moore-park.dashboard', ['month' => $prevMonth]) }}" class="admin-btn admin-btn--ghost admin-btn--sm">&larr; Prev</a>
         <div class="admin-month-nav__label">{{ $month->format('F Y') }}</div>
         <a href="{{ route('admin.moore-park.dashboard', ['month' => $nextMonth]) }}" class="admin-btn admin-btn--ghost admin-btn--sm">Next &rarr;</a>
+        <div class="admin-month-nav__init">
+            @include('admin.moore-park.partials.initialize-month-button', ['month' => $month, 'redirect' => 'dashboard'])
+        </div>
     </div>
 
     <div class="admin-stat-grid">

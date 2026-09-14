@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\MoorePark;
 
+use App\Models\MoorePark\Assignment;
 use App\Models\MoorePark\Guest;
 use App\Models\MoorePark\Transaction;
 use Tests\IntegrationTestCase;
@@ -255,5 +256,43 @@ class LedgerTest extends IntegrationTestCase
             'amount' => 94.92,
             'status' => Transaction::STATUS_PAID,
         ]);
+    }
+
+    public function test_admin_can_generate_missing_ledger_lines_for_a_month(): void
+    {
+        Assignment::factory()->create([
+            'monthly_rent' => 1000,
+            'start_date' => '2026-01-01',
+            'status' => Assignment::STATUS_ACTIVE,
+        ]);
+
+        $this->actingAsAdmin()
+            ->post(route('admin.moore-park.transactions.initialize-month'), [
+                'month' => '2026-09-01',
+            ])
+            ->assertRedirect(route('admin.moore-park.transactions.index', ['month' => '2026-09-01']));
+
+        $this->assertDatabaseHas('MoorePark_Transactions', [
+            'type' => Transaction::TYPE_RENT_INCOME,
+            'amount' => 1000,
+            'status' => Transaction::STATUS_PENDING,
+            'month' => '2026-09-01',
+        ]);
+    }
+
+    public function test_initialize_month_can_return_to_the_dashboard(): void
+    {
+        Assignment::factory()->create([
+            'monthly_rent' => 900,
+            'start_date' => '2026-01-01',
+            'status' => Assignment::STATUS_ACTIVE,
+        ]);
+
+        $this->actingAsAdmin()
+            ->post(route('admin.moore-park.transactions.initialize-month'), [
+                'month' => '2026-09-01',
+                'redirect' => 'dashboard',
+            ])
+            ->assertRedirect(route('admin.moore-park.dashboard', ['month' => '2026-09-01']));
     }
 }
