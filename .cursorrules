@@ -1,0 +1,37 @@
+# Zanini Services — Agent Rules
+
+Mobile-first is mandatory for every new UI surface in this app.
+
+- Design for **≤480px** first, then progressively enhance with `min-width`
+  media queries. Never design desktop-first and squeeze it down later.
+- Key breakpoints: **480px** (single column -> slightly wider single column)
+  and **900px** (drawer sidebar -> persistent sidebar). Reuse these exact
+  breakpoints; don't invent new ones without a good reason.
+- All interactive controls (buttons, inputs, selects, checkboxes) must have
+  a minimum touch target of **44px** (`--admin-control-height` in
+  `public/css/admin.css`). `.admin-btn--sm` only tightens horizontal
+  padding — it must never be shorter than 44px.
+- Tables must always be wrapped in `.admin-table-scroll` (inside
+  `.admin-card`) so they scroll horizontally on small screens instead of
+  breaking the layout.
+- Reuse the design system in `public/css/admin.css` /
+  `docs/UI_GUIDELINES.md` (`.admin-card`, `.admin-btn`, `.admin-input`,
+  `.admin-form-grid-2`, `.admin-table`, `.admin-flash`, `.cp-filters`, etc.)
+  instead of writing new bespoke CSS classes.
+- Prefer classes over inline styles, except in PDF/email templates.
+
+## Architecture
+
+- Controllers are thin: validate, authorize, call a service, redirect/return
+  a view. Real logic (calculations, integrations, mail, PDF) lives in
+  `app/Services/`.
+- There is **no database-backed users table**. Authentication is a single
+  hardcoded account resolved from `.env` (`ADMIN_USERNAME`,
+  `ADMIN_PASSWORD_HASH`) via `App\Auth\HardcodedUserProvider`. Do not
+  reintroduce a `users` table or registration flow without an explicit,
+  deliberate decision to change this security model.
+- Keep PHP 8.0 compatible: no PHP 8.1+-only syntax (e.g. no `...$assocArray`
+  unpacking with string keys inside array literals — use
+  `array_merge($rules, OtherService::validationRules())` instead).
+- Keep controllers under ~800–1000 lines; extract a Service when logic
+  grows.

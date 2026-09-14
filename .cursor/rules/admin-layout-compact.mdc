@@ -1,0 +1,33 @@
+---
+description: Compact admin form layout - related fields on one row, reuse grid classes
+globs: resources/views/admin/**/*.blade.php
+alwaysApply: false
+---
+
+# Admin layout: compact, grid-based forms
+
+- Put closely related fields (e.g. name + status, first name + last name,
+  start date + end date) on the **same row at desktop width** using
+  `.admin-form-grid-2` (defined in `public/css/admin.css`):
+
+  ```html
+  <div class="admin-form-grid-2">
+    <div class="admin-form-group">...</div>
+    <div class="admin-form-group">...</div>
+  </div>
+  ```
+
+- `.admin-form-grid-2` stacks to a single column below 768px automatically —
+  don't add custom breakpoints for this.
+- Wrap every form field in `.admin-form-group` (label + control + optional
+  `.admin-form-help` / `.admin-form-error`), never bare `<label>`/`<input>`
+  pairs.
+- Use `.admin-card` (or `.admin-card--narrow` for auth/short forms) as the
+  outer container for any form or content block. Don't create new card-like
+  containers with raw CSS.
+- Filter bars (search/status filters above a table) use the `.cp-filters`
+  pattern with `.cp-filters__fields` for inputs and a separate
+  `.cp-filters__actions` column for Apply/Reset — keep Apply/Reset visually
+  separated from the filter inputs, not inline with them.
+- Reuse `resources/views/admin/items/_form.blade.php` as the reference
+  implementation when building a new resource's create/edit form.

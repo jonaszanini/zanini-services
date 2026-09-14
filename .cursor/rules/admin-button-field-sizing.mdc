@@ -1,0 +1,29 @@
+---
+description: Shared control height for buttons/inputs and filter action column pattern
+globs: resources/views/admin/**/*.blade.php,public/css/admin*.css
+alwaysApply: false
+---
+
+# Admin control sizing
+
+- Buttons (`.admin-btn`) and form controls (`.admin-input`, `.admin-select`,
+  `.admin-textarea`) **share the same height token**:
+  `--admin-control-height: 44px` in `public/css/admin.css`. Never hardcode a
+  different height for a button or input — change the token if the whole
+  system needs to change.
+- `.admin-btn--sm` exists for visually tighter buttons in tables/toolbars.
+  It only reduces horizontal `padding` and font-size — it must **not**
+  reduce `height` below 44px. This keeps every clickable control a valid
+  touch target even in dense UI.
+- Filter/search bars must put action buttons (Apply/Reset/Search) in a
+  **separate actions column** from the filter input fields, using the
+  `.cp-filters` / `.cp-filters__fields` / `.cp-filters__actions` classes —
+  see `resources/views/admin/items/index.blade.php` for the reference
+  implementation. Don't inline a button directly after an input without
+  this wrapper.
+- Table row actions (Edit/Delete/etc.) go in `.admin-table__actions`
+  (right-aligned, `justify-content: flex-end`) as the last `<td>`.
+- When adding a brand-new control that doesn't fit an existing class, add
+  the new class to `public/css/admin.css` with the same height token and
+  document it in `docs/UI_GUIDELINES.md` — don't use inline `style=""` for
+  anything reusable.
