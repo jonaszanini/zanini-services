@@ -14,8 +14,10 @@ use Illuminate\View\View;
 
 class TransactionController extends Controller
 {
-    public function __construct(protected TransactionService $transactions)
-    {
+    public function __construct(
+        protected TransactionService $transactions,
+        protected MonthlyInitializationService $monthlyInitialization
+    ) {
     }
 
     public function index(Request $request): View
@@ -43,17 +45,20 @@ class TransactionController extends Controller
             'month' => $month,
             'typeFilter' => $type ?? '',
             'statusFilter' => $status ?? '',
+            'canInitializeMonth' => $this->monthlyInitialization->hasPendingWorkForMonth($month),
+            'guests' => Guest::orderBy('name')->get(),
+            'openModal' => old('_modal', $request->query('modal')),
         ]);
     }
 
-    public function initializeMonth(Request $request, MonthlyInitializationService $initializer): RedirectResponse
+    public function initializeMonth(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'month' => ['required', 'date'],
             'redirect' => ['nullable', 'in:dashboard,transactions'],
         ]);
 
-        $result = $initializer->runForMonth(Carbon::parse($validated['month']));
+        $result = $this->monthlyInitialization->runForMonth(Carbon::parse($validated['month']));
         $monthLabel = $result['month']->format('F Y');
         $created = $result['rent_transactions_created'] + $result['utility_transactions_created'];
         $monthParam = $result['month']->format('Y-m-d');
@@ -100,10 +105,11 @@ class TransactionController extends Controller
             ->with('flash_success', 'Rent payment reverted to pending.');
     }
 
-    public function createExpense(Request $request): View
+    public function createExpense(Request $request): RedirectResponse
     {
-        return view('admin.moore-park.transactions.create-expense', [
-            'month' => $request->query('month', now()->format('Y-m-d')),
+        return redirect()->route('admin.moore-park.transactions.index', [
+            'month' => $request->query('month', now()->startOfMonth()->format('Y-m-d')),
+            'modal' => 'expense',
         ]);
     }
 
@@ -118,11 +124,11 @@ class TransactionController extends Controller
             ->with('flash_success', 'Expense logged.');
     }
 
-    public function createRefund(Request $request): View
+    public function createRefund(Request $request): RedirectResponse
     {
-        return view('admin.moore-park.transactions.create-refund', [
-            'guests' => Guest::orderBy('name')->get(),
-            'month' => $request->query('month', now()->format('Y-m-d')),
+        return redirect()->route('admin.moore-park.transactions.index', [
+            'month' => $request->query('month', now()->startOfMonth()->format('Y-m-d')),
+            'modal' => 'refund',
         ]);
     }
 

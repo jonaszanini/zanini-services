@@ -130,4 +130,17 @@ class MonthlyInitializationTest extends IntegrationTestCase
             'status' => 'pending',
         ]);
     }
+
+    public function test_pending_work_is_false_after_the_month_is_initialized(): void
+    {
+        Assignment::factory()->create(['monthly_rent' => 1000, 'start_date' => now()->subMonths(3)]);
+        $service = app(MonthlyInitializationService::class);
+        $month = now()->startOfMonth();
+
+        $this->assertTrue($service->hasPendingWorkForMonth($month));
+
+        $service->runForMonth($month);
+
+        $this->assertFalse($service->hasPendingWorkForMonth($month));
+    }
 }

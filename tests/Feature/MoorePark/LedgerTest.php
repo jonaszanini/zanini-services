@@ -23,7 +23,13 @@ class LedgerTest extends IntegrationTestCase
         $this->actingAsAdmin()
             ->get(route('admin.moore-park.transactions.index'))
             ->assertOk()
-            ->assertSee('Rent');
+            ->assertSee('Rent')
+            ->assertSee('+ Expense')
+            ->assertSee('+ Refund')
+            ->assertSee('+ Partner Draw')
+            ->assertSee('Log an expense')
+            ->assertSee('Log a guest refund')
+            ->assertSee('Log a Partner Distribution');
     }
 
     public function test_admin_can_mark_rent_paid_with_a_specific_date(): void
@@ -294,5 +300,56 @@ class LedgerTest extends IntegrationTestCase
                 'redirect' => 'dashboard',
             ])
             ->assertRedirect(route('admin.moore-park.dashboard', ['month' => '2026-09-01']));
+    }
+
+    public function test_initialize_button_is_disabled_after_the_month_is_initialized(): void
+    {
+        Assignment::factory()->create([
+            'monthly_rent' => 1000,
+            'start_date' => '2026-01-01',
+            'status' => Assignment::STATUS_ACTIVE,
+        ]);
+
+        $this->actingAsAdmin()
+            ->get(route('admin.moore-park.transactions.index', ['month' => '2026-09-01']))
+            ->assertOk()
+            ->assertDontSee('Already initialized for September 2026', false);
+
+        $this->actingAsAdmin()->post(route('admin.moore-park.transactions.initialize-month'), [
+            'month' => '2026-09-01',
+        ]);
+
+        $this->actingAsAdmin()
+            ->get(route('admin.moore-park.transactions.index', ['month' => '2026-09-01']))
+            ->assertOk()
+            ->assertSee('Already initialized for September 2026', false);
+    }
+
+    public function test_expense_and_refund_create_pages_redirect_to_ledger_modals(): void
+    {
+        $this->actingAsAdmin()
+            ->get(route('admin.moore-park.transactions.expenses.create', ['month' => '2026-09-01']))
+            ->assertRedirect(route('admin.moore-park.transactions.index', [
+                'month' => '2026-09-01',
+                'modal' => 'expense',
+            ]));
+
+        $this->actingAsAdmin()
+            ->get(route('admin.moore-park.transactions.refunds.create', ['month' => '2026-09-01']))
+            ->assertRedirect(route('admin.moore-park.transactions.index', [
+                'month' => '2026-09-01',
+                'modal' => 'refund',
+            ]));
+    }
+
+    public function test_partner_draw_from_ledger_returns_to_the_ledger(): void
+    {
+        $this->actingAsAdmin()
+            ->post(route('admin.moore-park.dashboard.distributions.store'), [
+                'month' => '2026-09-01',
+                'amount' => 100,
+                'redirect' => 'transactions',
+            ])
+            ->assertRedirect(route('admin.moore-park.transactions.index', ['month' => '2026-09-01']));
     }
 }

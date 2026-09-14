@@ -206,9 +206,63 @@
     },
   };
 
+  function initModals() {
+    var openModal = null;
+
+    function open(modal) {
+      if (!modal) {
+        return;
+      }
+
+      close();
+      openModal = modal;
+      modal.classList.add("is-open");
+      document.body.style.overflow = "hidden";
+
+      var firstField = modal.querySelector("input:not([type='hidden']), select, textarea, button:not([data-modal-close])");
+      if (firstField) {
+        firstField.focus();
+      }
+    }
+
+    function close() {
+      if (!openModal) {
+        return;
+      }
+
+      openModal.classList.remove("is-open");
+      document.body.style.overflow = "";
+      openModal = null;
+    }
+
+    document.querySelectorAll("[data-modal-open]").forEach(function (trigger) {
+      trigger.addEventListener("click", function () {
+        open(document.getElementById(trigger.getAttribute("data-modal-open")));
+      });
+    });
+
+    document.querySelectorAll("[data-modal]").forEach(function (modal) {
+      modal.querySelectorAll("[data-modal-close]").forEach(function (el) {
+        el.addEventListener("click", close);
+      });
+    });
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && openModal) {
+        close();
+      }
+    });
+
+    var preload = document.querySelector("[data-modal-open-on-load]");
+    if (preload) {
+      open(preload);
+    }
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     initSidebarToggle();
     initPasswordToggles();
     initCurrencyMasks();
+    initModals();
   });
 })();

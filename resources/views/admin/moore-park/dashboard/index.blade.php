@@ -88,39 +88,11 @@
         @endforeach
     </div>
 
-    <div class="admin-card admin-card--narrow">
-        <div class="admin-card__title">Log a Partner Distribution</div>
-        <p class="admin-form-help">
-            Enter the amount <strong>{{ \App\Models\MoorePark\Transaction::partnerLabel(\App\Models\MoorePark\Transaction::PARTNER_MANAGER) }}</strong> actually received from {{ \App\Models\MoorePark\Transaction::partnerLabel(\App\Models\MoorePark\Transaction::PARTNER_LANDLORD) }}.
-            {{ \App\Models\MoorePark\Transaction::partnerLabel(\App\Models\MoorePark\Transaction::PARTNER_LANDLORD) }}'s matching share is calculated automatically from the split percentage.
-        </p>
-
-        <form method="POST" action="{{ route('admin.moore-park.dashboard.distributions.store') }}">
-            @csrf
-            <input type="hidden" name="month" value="{{ $month->format('Y-m-d') }}">
-
-            <div class="admin-form-group">
-                <label for="amount">{{ \App\Models\MoorePark\Transaction::partnerLabel(\App\Models\MoorePark\Transaction::PARTNER_MANAGER) }} received amount (CAD)</label>
-                @include('admin.partials.currency-input', [
-                    'name' => 'amount',
-                    'id' => 'amount',
-                    'value' => old('amount'),
-                    'required' => true,
-                    'placeholder' => '0.00',
-                ])
-                @error('amount')
-                    <div class="admin-form-error">{{ $message }}</div>
-                @enderror
-            </div>
-
-            <div class="admin-form-group">
-                <label for="notes">Notes (optional)</label>
-                <input id="notes" name="notes" type="text" class="admin-input" value="{{ old('notes') }}" maxlength="1000">
-            </div>
-
-            <button type="submit" class="admin-btn admin-btn--primary admin-btn--block">
-                Log Distribution
-            </button>
-        </form>
+    <div class="admin-fab-group">
+        <button type="button" class="admin-fab" data-modal-open="distribution-modal">+ Partner Draw</button>
     </div>
+
+    <x-admin-modal id="distribution-modal" title="Log a Partner Distribution" :open="($openModal ?? '') === 'distribution'">
+        @include('admin.moore-park.partials.distribution-form', ['month' => $month, 'redirect' => 'dashboard'])
+    </x-admin-modal>
 @endsection

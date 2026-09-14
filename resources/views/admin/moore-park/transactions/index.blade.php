@@ -201,8 +201,20 @@
     </div>
 
     <div class="admin-fab-group">
-        <a href="{{ route('admin.moore-park.transactions.expenses.create', ['month' => $month->format('Y-m-d')]) }}" class="admin-fab admin-fab--secondary">+ Expense</a>
-        <a href="{{ route('admin.moore-park.transactions.refunds.create', ['month' => $month->format('Y-m-d')]) }}" class="admin-fab admin-fab--secondary">+ Refund</a>
-        <a href="{{ route('admin.moore-park.dashboard', ['month' => $month->format('Y-m-d')]) }}" class="admin-fab">+ Partner Draw</a>
+        <button type="button" class="admin-fab admin-fab--secondary" data-modal-open="expense-modal">+ Expense</button>
+        <button type="button" class="admin-fab admin-fab--secondary" data-modal-open="refund-modal">+ Refund</button>
+        <button type="button" class="admin-fab" data-modal-open="distribution-modal">+ Partner Draw</button>
     </div>
+
+    <x-admin-modal id="expense-modal" title="Log an expense" :open="($openModal ?? '') === 'expense'">
+        @include('admin.moore-park.transactions._expense-form', ['month' => $month])
+    </x-admin-modal>
+
+    <x-admin-modal id="refund-modal" title="Log a guest refund" :open="($openModal ?? '') === 'refund'">
+        @include('admin.moore-park.transactions._refund-form', ['month' => $month, 'guests' => $guests])
+    </x-admin-modal>
+
+    <x-admin-modal id="distribution-modal" title="Log a Partner Distribution" :open="($openModal ?? '') === 'distribution'">
+        @include('admin.moore-park.partials.distribution-form', ['month' => $month, 'redirect' => 'transactions'])
+    </x-admin-modal>
 @endsection

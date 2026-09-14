@@ -427,6 +427,19 @@ p {
   width: 100%;
 }
 
+.admin-btn:disabled,
+.admin-btn[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.admin-btn--primary:disabled:hover,
+.admin-btn--primary[aria-disabled="true"]:hover {
+  background: var(--admin-primary);
+  border-color: var(--admin-primary);
+}
+
 /* ------------------------------------------------------------------ */
 /* Forms                                                               */
 /* ------------------------------------------------------------------ */
@@ -795,6 +808,7 @@ p {
   gap: 8px;
   height: 44px;
   padding: 0 16px;
+  border: 0;
   border-radius: 999px;
   background: var(--admin-primary);
   color: #fff;
@@ -808,11 +822,101 @@ p {
   background: var(--admin-primary-hover);
 }
 
+button.admin-fab {
+  font: inherit;
+  cursor: pointer;
+}
+
 .admin-fab--secondary {
   background: var(--admin-surface);
   color: var(--admin-text);
   border: 1px solid var(--admin-border);
   box-shadow: 0 4px 10px rgba(15, 23, 42, 0.12);
+}
+
+.admin-fab--secondary:hover {
+  background: #f8fafc;
+}
+
+/* ------------------------------------------------------------------ */
+/* Modal dialogs                                                       */
+/* ------------------------------------------------------------------ */
+.admin-modal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  padding: 16px;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.admin-modal.is-open {
+  display: flex;
+}
+
+.admin-modal__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.admin-modal__dialog {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 480px;
+  max-height: min(92vh, 720px);
+  overflow: auto;
+  background: var(--admin-surface);
+  border-radius: var(--admin-radius) var(--admin-radius) 0 0;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.28);
+  padding: 16px;
+}
+
+.admin-modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.admin-modal__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.admin-modal__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--admin-control-height);
+  height: var(--admin-control-height);
+  border: 0;
+  background: transparent;
+  color: var(--admin-muted);
+  font-size: 28px;
+  line-height: 1;
+  cursor: pointer;
+  border-radius: var(--admin-radius-sm);
+}
+
+.admin-modal__close:hover {
+  background: #f1f5f9;
+  color: var(--admin-text);
+}
+
+@media (min-width: 640px) {
+  .admin-modal {
+    align-items: center;
+  }
+
+  .admin-modal__dialog {
+    border-radius: var(--admin-radius);
+    padding: 20px;
+  }
 }
 
 /* ------------------------------------------------------------------ */

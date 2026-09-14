@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\MoorePark;
 
 use App\Http\Controllers\Controller;
 use App\Models\MoorePark\Transaction;
+use App\Services\MoorePark\MonthlyInitializationService;
 use App\Services\MoorePark\SplitEngineService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -12,8 +13,10 @@ use InvalidArgumentException;
 
 class DashboardController extends Controller
 {
-    public function __construct(protected SplitEngineService $splitEngine)
-    {
+    public function __construct(
+        protected SplitEngineService $splitEngine,
+        protected MonthlyInitializationService $monthlyInitialization
+    ) {
     }
 
     public function index(Request $request): View
@@ -23,6 +26,8 @@ class DashboardController extends Controller
         return view('admin.moore-park.dashboard.index', [
             'month' => $month,
             'figures' => $this->splitEngine->calculateForMonth($month),
+            'canInitializeMonth' => $this->monthlyInitialization->hasPendingWorkForMonth($month),
+            'openModal' => old('_modal', $request->query('modal')),
             'partnerConstants' => [
                 'landlord' => Transaction::PARTNER_LANDLORD,
                 'manager' => Transaction::PARTNER_MANAGER,
@@ -36,6 +41,7 @@ class DashboardController extends Controller
             'month' => ['required', 'date_format:Y-m-d'],
             'amount' => ['required', 'numeric', 'gt:0'],
             'notes' => ['nullable', 'string', 'max:1000'],
+            'redirect' => ['nullable', 'in:dashboard,transactions'],
         ]);
 
         $month = Carbon::parse($validated['month']);
@@ -50,8 +56,12 @@ class DashboardController extends Controller
             return back()->withErrors(['amount' => $e->getMessage()])->withInput();
         }
 
+        $route = ($validated['redirect'] ?? 'dashboard') === 'transactions'
+            ? 'admin.moore-park.transactions.index'
+            : 'admin.moore-park.dashboard';
+
         return redirect()
-            ->route('admin.moore-park.dashboard', ['month' => $month->format('Y-m-d')])
+            ->route($route, ['month' => $month->format('Y-m-d')])
             ->with('flash_success', sprintf(
                 'Distribution logged: %s received $%s, %s share auto-calculated as $%s (total pool $%s).',
                 Transaction::partnerLabel(Transaction::PARTNER_MANAGER),
