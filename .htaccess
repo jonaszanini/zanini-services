@@ -1,0 +1,14 @@
+<Files ".env">
+    Require all denied
+</Files>
+
+DirectoryIndex public/index.php
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Old Next.js leftover; do not let it win over Laravel.
+    RewriteRule ^index\.html$ public/index.php [L]
+
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
