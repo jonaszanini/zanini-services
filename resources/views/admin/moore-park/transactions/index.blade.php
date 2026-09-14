@@ -10,7 +10,7 @@
     $typeLabels = [
         \App\Models\MoorePark\Transaction::TYPE_RENT_INCOME => 'Rent',
         \App\Models\MoorePark\Transaction::TYPE_UTILITY_EXPENSE => 'Utility',
-        \App\Models\MoorePark\Transaction::TYPE_SUPPLY_EXPENSE => 'Supply expense',
+        \App\Models\MoorePark\Transaction::TYPE_SUPPLY_EXPENSE => 'Expense',
         \App\Models\MoorePark\Transaction::TYPE_GUEST_REFUND => 'Guest refund',
         \App\Models\MoorePark\Transaction::TYPE_DISTRIBUTION => 'Distribution',
     ];
