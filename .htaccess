@@ -1,14 +1,12 @@
-<Files ".env">
-    Require all denied
-</Files>
-
-DirectoryIndex public/index.php
+DirectoryIndex index.php public/index.php
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
-    # Old Next.js leftover; do not let it win over Laravel.
-    RewriteRule ^index\.html$ public/index.php [L]
+    # "/" would otherwise rewrite to the public/ directory and LiteSpeed
+    # returns 403 because directory indexes are disabled.
+    RewriteRule ^$ public/index.php [L]
 
+    RewriteCond %{REQUEST_URI} !^/public/
     RewriteRule ^(.*)$ public/$1 [L]
 </IfModule>
