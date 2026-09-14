@@ -158,10 +158,8 @@ offer a reliable crontab.
 
 **Before the first deploy works**, you must:
 
-1. Update `DEPLOY_ROOT` in `.github/workflows/deploy.yml` with the real
-   Hostinger username.
-2. Set the domain's Document Root in hPanel to `public_html/public`.
-3. Create `.env` by hand on the server (from `.env.example`) — it is never
+1. Set the domain's Document Root in hPanel to `public_html/public`.
+2. Create `.env` by hand on the server (from `.env.example`) — it is never
    synced by CI.
-4. Add the `SSH_KNOWN_HOSTS`, `SSH_PRIVATE_KEY`, `SSH_HOST`, `SSH_PORT`,
+3. Add the `SSH_KNOWN_HOSTS`, `SSH_PRIVATE_KEY`, `SSH_HOST`, `SSH_PORT`,
    `SSH_USER` secrets to the `PROD` GitHub Actions environment.
