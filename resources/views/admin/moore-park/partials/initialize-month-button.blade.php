@@ -7,16 +7,4 @@
             Initialize {{ $month->format('F') }}
         </button>
     </form>
-@else
-    <div class="mp-initialize-month">
-        <button
-            type="button"
-            class="admin-btn admin-btn--primary admin-btn--sm"
-            disabled
-            aria-disabled="true"
-            title="Already initialized for {{ $month->format('F Y') }}"
-        >
-            Initialize {{ $month->format('F') }}
-        </button>
-    </div>
 @endif

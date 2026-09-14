@@ -975,7 +975,18 @@ button.admin-fab {
 
 .admin-month-nav__label {
   font-weight: 700;
-  font-size: 16px;
+  font-size: 22px;
+  color: var(--admin-primary);
+}
+
+.admin-month-nav__btn {
+  border: 1px solid var(--admin-border);
+  color: var(--admin-text);
+}
+
+.admin-month-nav__btn:hover {
+  border-color: var(--admin-primary);
+  color: var(--admin-primary);
 }
 
 .admin-month-nav__init,

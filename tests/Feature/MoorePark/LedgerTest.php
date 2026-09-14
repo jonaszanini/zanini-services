@@ -302,7 +302,7 @@ class LedgerTest extends IntegrationTestCase
             ->assertRedirect(route('admin.moore-park.dashboard', ['month' => '2026-09-01']));
     }
 
-    public function test_initialize_button_is_disabled_after_the_month_is_initialized(): void
+    public function test_initialize_button_is_hidden_after_the_month_is_initialized(): void
     {
         Assignment::factory()->create([
             'monthly_rent' => 1000,
@@ -313,7 +313,7 @@ class LedgerTest extends IntegrationTestCase
         $this->actingAsAdmin()
             ->get(route('admin.moore-park.transactions.index', ['month' => '2026-09-01']))
             ->assertOk()
-            ->assertDontSee('Already initialized for September 2026', false);
+            ->assertSee('Initialize September');
 
         $this->actingAsAdmin()->post(route('admin.moore-park.transactions.initialize-month'), [
             'month' => '2026-09-01',
@@ -322,7 +322,7 @@ class LedgerTest extends IntegrationTestCase
         $this->actingAsAdmin()
             ->get(route('admin.moore-park.transactions.index', ['month' => '2026-09-01']))
             ->assertOk()
-            ->assertSee('Already initialized for September 2026', false);
+            ->assertDontSee('Initialize September');
     }
 
     public function test_expense_and_refund_create_pages_redirect_to_ledger_modals(): void

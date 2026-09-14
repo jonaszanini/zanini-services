@@ -24,7 +24,6 @@ class DashboardTest extends IntegrationTestCase
             ->assertSee('Net Balance')
             ->assertSee('Whitney')
             ->assertSee('Jonas')
-            ->assertSee('Initialize')
             ->assertSee('+ Partner Draw')
             ->assertSee('Log a Partner Distribution');
     }
