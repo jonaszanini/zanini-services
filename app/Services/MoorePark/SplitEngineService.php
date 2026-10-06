@@ -138,6 +138,7 @@ class SplitEngineService
             $manager = Transaction::create([
                 'type' => Transaction::TYPE_DISTRIBUTION,
                 'amount' => $managerReceivedAmount,
+                'expected_amount' => $managerReceivedAmount,
                 'status' => Transaction::STATUS_PAID,
                 'month' => $monthStart,
                 'paid_at' => now(),
@@ -149,6 +150,7 @@ class SplitEngineService
             $landlord = Transaction::create([
                 'type' => Transaction::TYPE_DISTRIBUTION,
                 'amount' => $landlordAmount,
+                'expected_amount' => $landlordAmount,
                 'status' => Transaction::STATUS_PAID,
                 'month' => $monthStart,
                 'paid_at' => now(),

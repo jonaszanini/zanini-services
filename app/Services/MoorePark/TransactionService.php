@@ -26,10 +26,19 @@ class TransactionService
 
         $paidAmount = round((float) $data['amount'], 2);
         $dueAmount = round((float) $transaction->amount, 2);
+        $expectedAmount = $transaction->expected_amount !== null
+            ? round((float) $transaction->expected_amount, 2)
+            : $dueAmount;
 
-        return DB::transaction(function () use ($transaction, $data, $paidAt, $paidAmount, $dueAmount) {
+        // Variable utilities start at $0 — the amount entered on Mark Paid is the bill.
+        if ($expectedAmount < 0.01 && $paidAmount >= 0.01) {
+            $expectedAmount = $paidAmount;
+        }
+
+        return DB::transaction(function () use ($transaction, $data, $paidAt, $paidAmount, $dueAmount, $expectedAmount) {
             $updateData = [
                 'amount' => $paidAmount,
+                'expected_amount' => $expectedAmount,
                 'status' => Transaction::STATUS_PAID,
                 'paid_at' => $paidAt,
                 'payment_method' => $data['payment_method'],
@@ -52,6 +61,7 @@ class TransactionService
                 Transaction::create([
                     'type' => Transaction::TYPE_RENT_INCOME,
                     'amount' => $remainder,
+                    'expected_amount' => $remainder,
                     'status' => Transaction::STATUS_PENDING,
                     'month' => $transaction->month,
                     'due_date' => $transaction->due_date,
@@ -87,6 +97,9 @@ class TransactionService
 
         return DB::transaction(function () use ($transaction) {
             $amount = round((float) $transaction->amount, 2);
+            $expectedAmount = $transaction->expected_amount !== null
+                ? round((float) $transaction->expected_amount, 2)
+                : $amount;
 
             // Re-merge any unpaid balance left from a prior partial payment.
             $balanceQuery = Transaction::query()
@@ -106,11 +119,13 @@ class TransactionService
 
             if ($balance) {
                 $amount = round($amount + (float) $balance->amount, 2);
+                $expectedAmount = $amount;
                 $balance->delete();
             }
 
             $transaction->update([
                 'amount' => $amount,
+                'expected_amount' => $expectedAmount,
                 'status' => Transaction::STATUS_PENDING,
                 'paid_at' => null,
                 'payment_method' => null,
@@ -149,6 +164,7 @@ class TransactionService
     public function createExpense(array $data): Transaction
     {
         $isPaid = $data['status'] === Transaction::STATUS_PAID;
+        $amount = round((float) $data['amount'], 2);
 
         $paidAt = null;
         if ($isPaid) {
@@ -159,7 +175,8 @@ class TransactionService
 
         return Transaction::create([
             'type' => Transaction::TYPE_SUPPLY_EXPENSE,
-            'amount' => $data['amount'],
+            'amount' => $amount,
+            'expected_amount' => $amount,
             'status' => $data['status'],
             'month' => Carbon::parse($data['month'])->startOfMonth(),
             'due_date' => Carbon::parse($data['month'])->startOfMonth(),
@@ -173,13 +190,16 @@ class TransactionService
 
     public function createRefund(array $data): Transaction
     {
+        $amount = round((float) $data['amount'], 2);
+
         $paidAt = ! empty($data['paid_date'])
             ? Carbon::parse($data['paid_date'])->endOfDay()
             : now();
 
         return Transaction::create([
             'type' => Transaction::TYPE_GUEST_REFUND,
-            'amount' => $data['amount'],
+            'amount' => $amount,
+            'expected_amount' => $amount,
             'status' => Transaction::STATUS_PAID,
             'month' => Carbon::parse($data['month'])->startOfMonth(),
             'paid_at' => $paidAt,
@@ -197,6 +217,7 @@ class TransactionService
         }
 
         $isPaid = $data['status'] === Transaction::STATUS_PAID;
+        $amount = round((float) $data['amount'], 2);
 
         $paidAt = null;
         if ($isPaid) {
@@ -206,7 +227,8 @@ class TransactionService
         }
 
         $transaction->update([
-            'amount' => $data['amount'],
+            'amount' => $amount,
+            'expected_amount' => $amount,
             'status' => $data['status'],
             'month' => Carbon::parse($data['month'])->startOfMonth(),
             'due_date' => Carbon::parse($data['month'])->startOfMonth(),
@@ -226,12 +248,15 @@ class TransactionService
             throw new \InvalidArgumentException('Only guest refunds can be updated with this method.');
         }
 
+        $amount = round((float) $data['amount'], 2);
+
         $paidAt = ! empty($data['paid_date'])
             ? Carbon::parse($data['paid_date'])->endOfDay()
             : ($transaction->paid_at ?? now());
 
         $transaction->update([
-            'amount' => $data['amount'],
+            'amount' => $amount,
+            'expected_amount' => $amount,
             'month' => Carbon::parse($data['month'])->startOfMonth(),
             'paid_at' => $paidAt,
             'guest_id' => $data['guest_id'],

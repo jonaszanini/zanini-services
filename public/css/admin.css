@@ -810,6 +810,19 @@ p {
   background: rgba(220, 53, 69, 0.08);
 }
 
+.mp-ledger-diff {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mp-ledger-diff--over {
+  color: #166534;
+}
+
+.mp-ledger-diff--under {
+  color: #b91c1c;
+}
+
 /* Floating action buttons (Financial Ledger quick-add) */
 .admin-fab-group {
   position: fixed;
