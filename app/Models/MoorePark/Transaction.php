@@ -14,6 +14,7 @@ class Transaction extends Model
 
     // Types
     public const TYPE_RENT_INCOME = 'rent_income';
+    public const TYPE_CREDIT_RECEIVED = 'credit_received';
     public const TYPE_UTILITY_EXPENSE = 'utility_expense';
     public const TYPE_SUPPLY_EXPENSE = 'supply_expense';
     public const TYPE_GUEST_REFUND = 'guest_refund';
@@ -21,6 +22,7 @@ class Transaction extends Model
 
     public const TYPES = [
         self::TYPE_RENT_INCOME,
+        self::TYPE_CREDIT_RECEIVED,
         self::TYPE_UTILITY_EXPENSE,
         self::TYPE_SUPPLY_EXPENSE,
         self::TYPE_GUEST_REFUND,
@@ -28,7 +30,7 @@ class Transaction extends Model
     ];
 
     /** Types that count as "income" in the estimated/real income totals. */
-    public const INCOME_TYPES = [self::TYPE_RENT_INCOME];
+    public const INCOME_TYPES = [self::TYPE_RENT_INCOME, self::TYPE_CREDIT_RECEIVED];
 
     /** Types that count as "expense" in the estimated/real expense totals. */
     public const EXPENSE_TYPES = [

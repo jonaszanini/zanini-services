@@ -7,11 +7,19 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Auditable per-tenant credit ledger entry. Credits are funds held on behalf
- * of a tenant (e.g. deposits, overpayments, advance payments).
+ * Auditable per-tenant credit ledger entry. Tracks credit balance for
+ * overpayments and advance payments.
+ *
+ * NOTE: This is NOT for last-month-rent deposits. Those use the Deposit
+ * model which is tied to assignments and auto-applied by MonthlyInitializationService.
  *
  * Positive amounts = credit added (money in)
  * Negative amounts = credit applied (money out)
+ *
+ * ACCOUNTING: All credit received is counted as income via a TYPE_CREDIT_RECEIVED
+ * transaction. This ledger only tracks the balance. When credit is applied,
+ * the rent is marked paid with payment_method='credit' (excluded from income
+ * to prevent double-counting).
  */
 class TenantCredit extends Model
 {
@@ -19,7 +27,6 @@ class TenantCredit extends Model
 
     protected $table = 'MoorePark_TenantCredits';
 
-    public const TYPE_DEPOSIT = 'deposit';
     public const TYPE_OVERPAYMENT = 'overpayment';
     public const TYPE_ADVANCE = 'advance';
     public const TYPE_APPLICATION = 'application';
@@ -27,7 +34,6 @@ class TenantCredit extends Model
     public const TYPE_ADJUSTMENT = 'adjustment';
 
     public const TYPES = [
-        self::TYPE_DEPOSIT,
         self::TYPE_OVERPAYMENT,
         self::TYPE_ADVANCE,
         self::TYPE_APPLICATION,
@@ -36,7 +42,6 @@ class TenantCredit extends Model
     ];
 
     public const TYPE_LABELS = [
-        self::TYPE_DEPOSIT => 'Deposit',
         self::TYPE_OVERPAYMENT => 'Overpayment',
         self::TYPE_ADVANCE => 'Advance Payment',
         self::TYPE_APPLICATION => 'Applied to Rent',

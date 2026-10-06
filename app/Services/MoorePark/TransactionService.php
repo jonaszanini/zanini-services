@@ -55,7 +55,6 @@ class TransactionService
         $saveExcessAsCredit = ! empty($data['save_excess_as_credit']);
 
         return DB::transaction(function () use ($transaction, $data, $paidAt, $paidAmount, $dueAmount, $expectedAmount, $etransferEmailId, $saveExcessAsCredit) {
-            $actualPaidAmount = $paidAmount;
             $excessAmount = 0;
 
             // Handle overpayment for rent transactions
@@ -65,11 +64,11 @@ class TransactionService
                 && $saveExcessAsCredit
             ) {
                 $excessAmount = round($paidAmount - $dueAmount, 2);
-                $actualPaidAmount = $dueAmount;
             }
 
+            // Record the full payment on the rent transaction (the amount actually paid)
             $updateData = [
-                'amount' => $actualPaidAmount,
+                'amount' => $paidAmount,
                 'expected_amount' => $expectedAmount,
                 'status' => Transaction::STATUS_PAID,
                 'paid_at' => $paidAt,
@@ -83,13 +82,37 @@ class TransactionService
 
             $transaction->update($updateData);
 
-            // Record overpayment as tenant credit
+            // Record overpayment: create income transaction + credit balance entry
             if ($excessAmount > 0 && $transaction->assignment?->guest) {
+                $guest = $transaction->assignment->guest;
+
+                // Create income transaction for the excess (money is income when received)
+                $creditTransaction = Transaction::create([
+                    'type' => Transaction::TYPE_CREDIT_RECEIVED,
+                    'amount' => $excessAmount,
+                    'expected_amount' => $excessAmount,
+                    'status' => Transaction::STATUS_PAID,
+                    'month' => $transaction->month,
+                    'paid_at' => $paidAt,
+                    'payment_method' => $data['payment_method'],
+                    'guest_id' => $guest->id,
+                    'description' => sprintf(
+                        'Overpayment credited - %s',
+                        $transaction->assignment->room->name ?? 'Unknown'
+                    ),
+                    'notes' => sprintf(
+                        'Excess from $%s payment (due $%s)',
+                        number_format($paidAmount, 2),
+                        number_format($dueAmount, 2)
+                    ),
+                ]);
+
+                // Track in credit ledger
                 $creditService = app(\App\Services\MoorePark\TenantCreditService::class);
                 $creditService->recordOverpayment(
-                    $transaction->assignment->guest,
+                    $guest,
                     $excessAmount,
-                    $transaction,
+                    $creditTransaction,
                     sprintf('Excess from $%s payment (due $%s)', number_format($paidAmount, 2), number_format($dueAmount, 2))
                 );
             }

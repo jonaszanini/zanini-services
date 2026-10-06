@@ -25,9 +25,13 @@
     </div>
 
     <div class="admin-form-grid-2">
-        {{-- Record Deposit/Advance --}}
+        {{-- Record Advance Payment --}}
         <div class="admin-card">
-            <div class="admin-card__title">Record Deposit or Advance</div>
+            <div class="admin-card__title">Record Advance Payment</div>
+            <div class="admin-form-help" style="margin-bottom: 12px;">
+                For advance payments or extra cash received. This is counted as income when received.
+                <br><strong>Note:</strong> For last-month-rent deposits, use the assignment form instead (those are auto-applied to final rent).
+            </div>
             <form method="POST" action="{{ route('admin.moore-park.credits.store') }}">
                 @csrf
                 <input type="hidden" name="guest_id" value="{{ $guest->id }}">
@@ -44,16 +48,8 @@
                 </div>
 
                 <div class="admin-form-group">
-                    <label for="deposit_type">Type</label>
-                    <select id="deposit_type" name="type" class="admin-select" required>
-                        <option value="{{ \App\Models\MoorePark\TenantCredit::TYPE_DEPOSIT }}" @selected(old('type') === \App\Models\MoorePark\TenantCredit::TYPE_DEPOSIT)>Deposit (e.g. last month's rent)</option>
-                        <option value="{{ \App\Models\MoorePark\TenantCredit::TYPE_ADVANCE }}" @selected(old('type') === \App\Models\MoorePark\TenantCredit::TYPE_ADVANCE)>Advance Payment</option>
-                    </select>
-                </div>
-
-                <div class="admin-form-group">
-                    <label for="deposit_description">Description (optional)</label>
-                    <input type="text" id="deposit_description" name="description" class="admin-input" value="{{ old('description') }}" placeholder="e.g. Last month's rent deposit">
+                    <label for="deposit_description">Description</label>
+                    <input type="text" id="deposit_description" name="description" class="admin-input" value="{{ old('description') }}" placeholder="e.g. Extra payment for October">
                 </div>
 
                 <div class="admin-form-group">
@@ -62,7 +58,7 @@
                 </div>
 
                 <div class="admin-form-actions">
-                    <button type="submit" class="admin-btn admin-btn--primary">Record Credit</button>
+                    <button type="submit" class="admin-btn admin-btn--primary">Record Advance Payment</button>
                 </div>
             </form>
         </div>

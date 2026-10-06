@@ -38,19 +38,18 @@ class TenantCreditController extends Controller
     }
 
     /**
-     * Store a new deposit or advance credit.
+     * Store a new advance payment as credit.
      */
     public function store(Request $request): RedirectResponse
     {
-        $validated = $request->validate(TenantCreditService::depositValidationRules());
+        $validated = $request->validate(TenantCreditService::advanceValidationRules());
 
-        $credit = $this->creditService->recordDeposit($validated);
+        $credit = $this->creditService->recordAdvance($validated);
 
         return redirect()
             ->route('admin.moore-park.credits.show', $credit->guest_id)
             ->with('flash_success', sprintf(
-                '%s of $%s recorded.',
-                $credit->typeLabel(),
+                'Advance payment of $%s recorded as credit (income counted this month).',
                 number_format((float) $credit->amount, 2)
             ));
     }

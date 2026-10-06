@@ -9,23 +9,24 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Service for managing tenant credits (deposits, overpayments, advance payments).
+ * Service for managing tenant credits (overpayments and advance payments).
  *
- * Accounting principle: Credits are NOT income when recorded as credit.
- * The original payment is income when received. Applying credit just marks
- * the rent as paid without creating new income.
+ * NOTE: This is NOT for last-month-rent deposits. Those use the Deposit
+ * model which is tied to assignments and auto-applied by MonthlyInitializationService.
+ *
+ * ACCOUNTING RULE: Cash is income WHEN RECEIVED.
+ * - All credit received creates a TYPE_CREDIT_RECEIVED transaction (income)
+ * - The TenantCredit ledger tracks the balance only
+ * - When credit is applied, rent is marked paid with payment_method='credit'
+ * - Credit payments are excluded from real_income (already counted when received)
  */
 class TenantCreditService
 {
-    public static function depositValidationRules(): array
+    public static function advanceValidationRules(): array
     {
         return [
             'guest_id' => ['required', 'exists:MoorePark_Guests,id'],
             'amount' => ['required', 'numeric', 'min:0.01', 'max:99999.99'],
-            'type' => ['required', 'string', 'in:'.implode(',', [
-                TenantCredit::TYPE_DEPOSIT,
-                TenantCredit::TYPE_ADVANCE,
-            ])],
             'description' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'month' => ['nullable', 'date_format:Y-m-d'],
@@ -41,24 +42,45 @@ class TenantCreditService
     }
 
     /**
-     * Record a deposit or advance payment as credit for a tenant.
+     * Record an advance payment as credit for a tenant.
+     * Creates a credit_received transaction (income) and a credit ledger entry.
      */
-    public function recordDeposit(array $data): TenantCredit
+    public function recordAdvance(array $data): TenantCredit
     {
         $amount = round((float) $data['amount'], 2);
         $month = isset($data['month']) && $data['month']
             ? Carbon::parse($data['month'])->startOfMonth()
             : now()->startOfMonth();
 
-        return TenantCredit::create([
-            'guest_id' => $data['guest_id'],
-            'amount' => $amount,
-            'type' => $data['type'],
-            'description' => $data['description'] ?? null,
-            'notes' => $data['notes'] ?? null,
-            'month' => $month,
-            'recorded_at' => now(),
-        ]);
+        $guest = Guest::findOrFail($data['guest_id']);
+
+        return DB::transaction(function () use ($guest, $amount, $month, $data) {
+            // Create income transaction (cash is income when received)
+            $transaction = Transaction::create([
+                'type' => Transaction::TYPE_CREDIT_RECEIVED,
+                'amount' => $amount,
+                'expected_amount' => $amount,
+                'status' => Transaction::STATUS_PAID,
+                'month' => $month,
+                'paid_at' => now(),
+                'payment_method' => Transaction::METHOD_ETRANSFER,
+                'guest_id' => $guest->id,
+                'description' => $data['description'] ?? 'Advance payment received',
+                'notes' => $data['notes'] ?? null,
+            ]);
+
+            // Track in credit ledger
+            return TenantCredit::create([
+                'guest_id' => $guest->id,
+                'amount' => $amount,
+                'type' => TenantCredit::TYPE_ADVANCE,
+                'description' => $data['description'] ?? 'Advance payment',
+                'notes' => $data['notes'] ?? null,
+                'source_transaction_id' => $transaction->id,
+                'month' => $month,
+                'recorded_at' => now(),
+            ]);
+        });
     }
 
     /**
