@@ -75,7 +75,7 @@
                             <td style="text-align: right; padding: 4px 0;">{{ $fmt($figures['reimbursements'][$partner]) }}</td>
                         </tr>
                         <tr>
-                            <td style="color: var(--admin-muted); padding: 4px 0;">Percentage split of remaining pool</td>
+                            <td style="color: var(--admin-muted); padding: 4px 0;">Percentage split of net balance</td>
                             <td style="text-align: right; padding: 4px 0;">{{ $fmt($figures['split_share'][$partner]) }}</td>
                         </tr>
                         <tr style="border-top: 1px solid var(--admin-border); font-weight: 700;">

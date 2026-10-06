@@ -39,7 +39,7 @@ class SplitEngineService
 
         // Out-of-pocket reimbursements: paid expenses where a specific
         // partner personally fronted the cash. They get that money back
-        // first, before what's left is split by percentage.
+        // on top of their percentage share of the net balance.
         $reimbursements = [
             Transaction::PARTNER_LANDLORD => (float) $paid
                 ->whereIn('type', Transaction::EXPENSE_TYPES)
@@ -52,15 +52,18 @@ class SplitEngineService
         ];
 
         $totalReimbursements = round(array_sum($reimbursements), 2);
-        $poolAfterReimbursement = round($netBalance - $totalReimbursements, 2);
 
         $settings = Setting::current();
         $landlordPct = $settings->landlordPercentageDecimal();
         $managerPct = $settings->managerPercentageDecimal();
 
+        // The pool to split is the net balance (real income minus real expenses).
+        // This represents the economic profit of the property for the month.
+        // Reimbursements are paid on top of the split share, not subtracted from
+        // the pool first — otherwise out-of-pocket expenses get double-counted.
         $splitShare = [
-            Transaction::PARTNER_LANDLORD => round($poolAfterReimbursement * $landlordPct, 2),
-            Transaction::PARTNER_MANAGER => round($poolAfterReimbursement * $managerPct, 2),
+            Transaction::PARTNER_LANDLORD => round($netBalance * $landlordPct, 2),
+            Transaction::PARTNER_MANAGER => round($netBalance * $managerPct, 2),
         ];
 
         $totalShare = [
@@ -94,7 +97,6 @@ class SplitEngineService
             'net_balance' => $netBalance,
             'reimbursements' => $reimbursements,
             'total_reimbursements' => $totalReimbursements,
-            'pool_after_reimbursement' => $poolAfterReimbursement,
             'split_percentages' => [
                 Transaction::PARTNER_LANDLORD => (float) $settings->landlord_split_percentage,
                 Transaction::PARTNER_MANAGER => (float) $settings->manager_split_percentage,
