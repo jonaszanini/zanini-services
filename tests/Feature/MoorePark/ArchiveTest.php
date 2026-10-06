@@ -2,8 +2,10 @@
 
 namespace Tests\Feature\MoorePark;
 
+use App\Models\MoorePark\Assignment;
 use App\Models\MoorePark\Guest;
 use App\Models\MoorePark\Room;
+use App\Models\MoorePark\Transaction;
 use Tests\IntegrationTestCase;
 use Tests\Support\ActsAsAdmin;
 
@@ -35,8 +37,8 @@ class ArchiveTest extends IntegrationTestCase
 
     public function test_guests_index_can_filter_by_archived(): void
     {
-        $activeGuest = Guest::factory()->create(['name' => 'Active Guest', 'archived_at' => null]);
-        $archivedGuest = Guest::factory()->create(['name' => 'Archived Guest', 'archived_at' => now()]);
+        Guest::factory()->create(['name' => 'Active Guest', 'archived_at' => null]);
+        Guest::factory()->create(['name' => 'Archived Guest', 'archived_at' => now()]);
 
         $response = $this->actingAsAdmin()->get(route('admin.moore-park.guests.index', ['status' => 'archived']));
 
@@ -47,8 +49,8 @@ class ArchiveTest extends IntegrationTestCase
 
     public function test_guests_index_can_show_all(): void
     {
-        $activeGuest = Guest::factory()->create(['name' => 'Active Guest', 'archived_at' => null]);
-        $archivedGuest = Guest::factory()->create(['name' => 'Archived Guest', 'archived_at' => now()]);
+        Guest::factory()->create(['name' => 'Active Guest', 'archived_at' => null]);
+        Guest::factory()->create(['name' => 'Archived Guest', 'archived_at' => now()]);
 
         $response = $this->actingAsAdmin()->get(route('admin.moore-park.guests.index', ['status' => 'all']));
 
@@ -77,6 +79,45 @@ class ArchiveTest extends IntegrationTestCase
         $this->assertNull($guest->fresh()->archived_at);
     }
 
+    public function test_admin_can_archive_a_guest_with_payment_history(): void
+    {
+        $guest = Guest::factory()->create();
+        $assignment = Assignment::factory()->create(['guest_id' => $guest->id]);
+        Transaction::factory()->create(['assignment_id' => $assignment->id]);
+
+        $this->actingAsAdmin()
+            ->post(route('admin.moore-park.guests.archive', $guest))
+            ->assertRedirect(route('admin.moore-park.guests.index'));
+
+        $this->assertNotNull($guest->fresh()->archived_at);
+    }
+
+    public function test_cannot_delete_guest_with_payment_history(): void
+    {
+        $guest = Guest::factory()->create();
+        $assignment = Assignment::factory()->create(['guest_id' => $guest->id]);
+        Transaction::factory()->create(['assignment_id' => $assignment->id]);
+
+        $this->actingAsAdmin()
+            ->delete(route('admin.moore-park.guests.destroy', $guest))
+            ->assertRedirect()
+            ->assertSessionHas('flash_error');
+
+        $this->assertDatabaseHas('MoorePark_Guests', ['id' => $guest->id]);
+    }
+
+    public function test_can_delete_guest_without_payment_history(): void
+    {
+        $guest = Guest::factory()->create();
+
+        $this->actingAsAdmin()
+            ->delete(route('admin.moore-park.guests.destroy', $guest))
+            ->assertRedirect()
+            ->assertSessionHas('flash_success');
+
+        $this->assertDatabaseMissing('MoorePark_Guests', ['id' => $guest->id]);
+    }
+
     public function test_rooms_index_shows_status_filter(): void
     {
         $response = $this->actingAsAdmin()->get(route('admin.moore-park.rooms.index'));
@@ -89,8 +130,9 @@ class ArchiveTest extends IntegrationTestCase
 
     public function test_rooms_index_defaults_to_active_only(): void
     {
-        $activeRoom = Room::factory()->create(['name' => 'Active Room', 'is_active' => true]);
-        $archivedRoom = Room::factory()->create(['name' => 'Archived Room', 'is_active' => false]);
+        Room::factory()->create(['name' => 'Active Room', 'archived_at' => null]);
+        $archivedRoom = Room::factory()->create(['name' => 'Archived Room', 'archived_at' => null]);
+        $archivedRoom->archive();
 
         $response = $this->actingAsAdmin()->get(route('admin.moore-park.rooms.index'));
 
@@ -101,8 +143,9 @@ class ArchiveTest extends IntegrationTestCase
 
     public function test_rooms_index_can_filter_by_archived(): void
     {
-        $activeRoom = Room::factory()->create(['name' => 'Active Room', 'is_active' => true]);
-        $archivedRoom = Room::factory()->create(['name' => 'Archived Room', 'is_active' => false]);
+        Room::factory()->create(['name' => 'Active Room', 'archived_at' => null]);
+        $archivedRoom = Room::factory()->create(['name' => 'Archived Room', 'archived_at' => null]);
+        $archivedRoom->archive();
 
         $response = $this->actingAsAdmin()->get(route('admin.moore-park.rooms.index', ['status' => 'archived']));
 
@@ -113,27 +156,55 @@ class ArchiveTest extends IntegrationTestCase
 
     public function test_room_can_be_archived(): void
     {
-        $room = Room::factory()->create(['name' => 'Test Room', 'is_active' => true]);
+        $room = Room::factory()->create(['name' => 'Test Room']);
 
         $response = $this->actingAsAdmin()->post(route('admin.moore-park.rooms.archive', $room));
 
         $response->assertRedirect(route('admin.moore-park.rooms.index'));
-        $this->assertFalse($room->fresh()->is_active);
+        $this->assertNotNull($room->fresh()->archived_at);
     }
 
     public function test_room_can_be_unarchived(): void
     {
-        $room = Room::factory()->create(['name' => 'Test Room', 'is_active' => false]);
+        $room = Room::factory()->create(['name' => 'Test Room']);
+        $room->archive();
 
         $response = $this->actingAsAdmin()->post(route('admin.moore-park.rooms.unarchive', $room));
 
         $response->assertRedirect(route('admin.moore-park.rooms.index', ['status' => 'archived']));
-        $this->assertTrue($room->fresh()->is_active);
+        $this->assertNull($room->fresh()->archived_at);
+    }
+
+    public function test_admin_can_archive_a_room_with_payment_history(): void
+    {
+        $room = Room::factory()->create();
+        $assignment = Assignment::factory()->create(['room_id' => $room->id]);
+        Transaction::factory()->create(['assignment_id' => $assignment->id]);
+
+        $this->actingAsAdmin()
+            ->post(route('admin.moore-park.rooms.archive', $room))
+            ->assertRedirect(route('admin.moore-park.rooms.index'));
+
+        $this->assertNotNull($room->fresh()->archived_at);
+    }
+
+    public function test_cannot_delete_room_with_payment_history(): void
+    {
+        $room = Room::factory()->create();
+        $assignment = Assignment::factory()->create(['room_id' => $room->id]);
+        Transaction::factory()->create(['assignment_id' => $assignment->id]);
+
+        $this->actingAsAdmin()
+            ->delete(route('admin.moore-park.rooms.destroy', $room))
+            ->assertRedirect()
+            ->assertSessionHas('flash_error');
+
+        $this->assertDatabaseHas('MoorePark_Rooms', ['id' => $room->id]);
     }
 
     public function test_archived_view_shows_unarchive_button_for_guests(): void
     {
-        $archivedGuest = Guest::factory()->create(['name' => 'Archived Guest', 'archived_at' => now()]);
+        Guest::factory()->create(['name' => 'Archived Guest', 'archived_at' => now()]);
 
         $response = $this->actingAsAdmin()->get(route('admin.moore-park.guests.index', ['status' => 'archived']));
 
@@ -143,7 +214,8 @@ class ArchiveTest extends IntegrationTestCase
 
     public function test_archived_view_shows_unarchive_button_for_rooms(): void
     {
-        $archivedRoom = Room::factory()->create(['name' => 'Archived Room', 'is_active' => false]);
+        $archivedRoom = Room::factory()->create(['name' => 'Archived Room']);
+        $archivedRoom->archive();
 
         $response = $this->actingAsAdmin()->get(route('admin.moore-park.rooms.index', ['status' => 'archived']));
 

@@ -52,7 +52,7 @@
                     'name' => 'monthly_rent',
                     'id' => 'monthly_rent',
                     'value' => old('monthly_rent', $assignment->monthly_rent),
-                    'extraAttributes' => 'data-monthly-rent',
+                    'dataAttribute' => 'monthly-rent',
                 ])
                 <div class="admin-form-help" data-long-term-rent-help>
                     For roommates, set each person's share of the room rent.
@@ -104,7 +104,7 @@
                         'name' => 'daily_rent',
                         'id' => 'daily_rent',
                         'value' => old('daily_rent', $assignment->daily_rent),
-                        'extraAttributes' => 'data-daily-rent',
+                        'dataAttribute' => 'daily-rent',
                     ])
                     <div class="admin-form-help">Move-out day is not billed — Aug 21 to Sep 3 is 13 nights.</div>
                     <div class="admin-form-help" data-daily-rent-preview></div>
@@ -119,7 +119,7 @@
                         'name' => 'period_rent',
                         'id' => 'period_rent',
                         'value' => old('period_rent', $assignment->period_rent),
-                        'extraAttributes' => 'data-period-rent',
+                        'dataAttribute' => 'period-rent',
                     ])
                     @error('period_rent')
                         <div class="admin-form-error">{{ $message }}</div>

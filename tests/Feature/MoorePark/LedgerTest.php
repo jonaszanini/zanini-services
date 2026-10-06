@@ -369,7 +369,6 @@ class LedgerTest extends IntegrationTestCase
             'type' => Transaction::TYPE_RENT_INCOME,
             'amount' => 1000,
             'status' => Transaction::STATUS_PENDING,
-            'month' => '2026-09-01',
         ]);
     }
 

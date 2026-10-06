@@ -47,6 +47,7 @@ class GuestController extends Controller
             'guests' => $query->paginate(15)->withQueryString(),
             'search' => $search,
             'status' => $status,
+            'archivedCount' => Guest::archived()->count(),
         ]);
     }
 
@@ -90,11 +91,17 @@ class GuestController extends Controller
     {
         $name = $guest->name;
 
-        $this->guests->delete($guest);
+        try {
+            $this->guests->delete($guest);
 
-        return redirect()
-            ->route('admin.moore-park.guests.index')
-            ->with('flash_success', "\"{$name}\" was deleted.");
+            return redirect()
+                ->route('admin.moore-park.guests.index')
+                ->with('flash_success', "\"{$name}\" was deleted.");
+        } catch (\InvalidArgumentException $e) {
+            return redirect()
+                ->route('admin.moore-park.guests.index')
+                ->with('flash_error', $e->getMessage());
+        }
     }
 
     public function archive(Guest $guest): RedirectResponse

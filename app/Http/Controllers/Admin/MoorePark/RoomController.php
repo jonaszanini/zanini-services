@@ -25,16 +25,16 @@ class RoomController extends Controller
         $status = (string) $request->query('status', 'active');
 
         $query = Room::query()
-            ->with(['assignments' => function ($q) {
-                $q->currentlyOccupying()->with('guest');
+            ->with(['assignments' => function ($query) {
+                $query->currentlyOccupying()->with('guest');
             }])
             ->orderBy('floor')
             ->orderBy('name');
 
         if ($status === 'active') {
-            $query->where('is_active', true);
+            $query->active();
         } elseif ($status === 'archived') {
-            $query->where('is_active', false);
+            $query->archived();
         }
 
         $rooms = $query->get()->groupBy('floor');
@@ -44,6 +44,7 @@ class RoomController extends Controller
             'floors' => Room::FLOORS,
             'floorLabels' => Room::FLOOR_LABELS,
             'status' => $status,
+            'archivedCount' => Room::archived()->count(),
         ]);
     }
 
@@ -87,17 +88,22 @@ class RoomController extends Controller
     {
         $name = $room->name;
 
-        $this->rooms->delete($room);
+        try {
+            $this->rooms->delete($room);
 
-        return redirect()
-            ->route('admin.moore-park.rooms.index')
-            ->with('flash_success', "Room \"{$name}\" was deleted.");
+            return redirect()
+                ->route('admin.moore-park.rooms.index')
+                ->with('flash_success', "Room \"{$name}\" was deleted.");
+        } catch (\InvalidArgumentException $e) {
+            return redirect()
+                ->route('admin.moore-park.rooms.index')
+                ->with('flash_error', $e->getMessage());
+        }
     }
 
     public function archive(Room $room): RedirectResponse
     {
-        $room->is_active = false;
-        $room->save();
+        $this->rooms->archive($room);
 
         return redirect()
             ->route('admin.moore-park.rooms.index')
@@ -106,8 +112,7 @@ class RoomController extends Controller
 
     public function unarchive(Room $room): RedirectResponse
     {
-        $room->is_active = true;
-        $room->save();
+        $this->rooms->unarchive($room);
 
         return redirect()
             ->route('admin.moore-park.rooms.index', ['status' => 'archived'])

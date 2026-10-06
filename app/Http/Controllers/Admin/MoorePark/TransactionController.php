@@ -69,7 +69,11 @@ class TransactionController extends Controller
     {
         $validated = $request->validate(TransactionService::markPaidValidationRules());
 
-        $this->transactions->markPaid($transaction, $validated);
+        try {
+            $this->transactions->markPaid($transaction, $validated);
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['amount' => $e->getMessage()])->withInput();
+        }
 
         return $this->backToDashboard($transaction, 'Marked as paid.');
     }

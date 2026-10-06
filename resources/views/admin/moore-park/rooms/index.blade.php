@@ -82,33 +82,43 @@
                                             <span class="admin-badge admin-badge--vacant">Vacant</span>
                                         @endif
                                     </td>
-                            <td>
-                                <div class="admin-table__actions">
-                                    @if ($room->is_active)
-                                        <a href="{{ route('admin.moore-park.assignments.create', ['room_id' => $room->id]) }}" class="admin-btn admin-btn--primary admin-btn--sm">
-                                            {{ $activeAssignments->isNotEmpty() ? 'Add Roommate' : 'Assign Guest' }}
-                                        </a>
-                                    @endif
-                                    <a href="{{ route('admin.moore-park.rooms.edit', $room) }}" class="admin-btn admin-btn--ghost admin-btn--sm">
-                                        Edit
-                                    </a>
-                                    @if ($room->is_active)
-                                        <form method="POST" action="{{ route('admin.moore-park.rooms.archive', $room) }}">
-                                            @csrf
-                                            <button type="submit" class="admin-btn admin-btn--ghost admin-btn--sm">
-                                                Archive
-                                            </button>
-                                        </form>
-                                    @else
-                                        <form method="POST" action="{{ route('admin.moore-park.rooms.unarchive', $room) }}">
-                                            @csrf
-                                            <button type="submit" class="admin-btn admin-btn--ghost admin-btn--sm">
-                                                Unarchive
-                                            </button>
-                                        </form>
-                                    @endif
-                                </div>
-                            </td>
+                                    <td>
+                                        <div class="admin-table__actions">
+                                            @unless ($room->isArchived())
+                                                <a href="{{ route('admin.moore-park.assignments.create', ['room_id' => $room->id]) }}" class="admin-btn admin-btn--primary admin-btn--sm">
+                                                    {{ $activeAssignments->isNotEmpty() ? 'Add Roommate' : 'Assign Guest' }}
+                                                </a>
+                                            @endunless
+                                            <a href="{{ route('admin.moore-park.rooms.edit', $room) }}" class="admin-btn admin-btn--ghost admin-btn--sm">
+                                                Edit
+                                            </a>
+                                            @if ($room->isArchived())
+                                                <form method="POST" action="{{ route('admin.moore-park.rooms.unarchive', $room) }}">
+                                                    @csrf
+                                                    <button type="submit" class="admin-btn admin-btn--primary admin-btn--sm">
+                                                        Unarchive
+                                                    </button>
+                                                </form>
+                                            @else
+                                                @if ($room->hasPaymentHistory())
+                                                    <form method="POST" action="{{ route('admin.moore-park.rooms.archive', $room) }}" onsubmit="return confirm('Archive this room? It has payment history.');">
+                                                        @csrf
+                                                        <button type="submit" class="admin-btn admin-btn--ghost admin-btn--sm">
+                                                            Archive
+                                                        </button>
+                                                    </form>
+                                                @else
+                                                    <form method="POST" action="{{ route('admin.moore-park.rooms.destroy', $room) }}" onsubmit="return confirm('Delete this room?');">
+                                                        @csrf
+                                                        @method('DELETE')
+                                                        <button type="submit" class="admin-btn admin-btn--danger admin-btn--sm">
+                                                            Delete
+                                                        </button>
+                                                    </form>
+                                                @endif
+                                            @endif
+                                        </div>
+                                    </td>
                                 </tr>
                             @empty
                                 <tr>

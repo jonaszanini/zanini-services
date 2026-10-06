@@ -4,14 +4,18 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
+use Illuminate\Http\Response;
 
 /**
- * Adds security headers including a Content-Security-Policy with nonce support.
+ * Adds security-hardening HTTP headers to all responses.
  *
- * The CSP nonce allows specific inline scripts (like the theme bootstrap) to
- * execute while blocking unauthorized inline scripts. Generate the nonce once
- * per request and share it via app('csp-nonce').
+ * These headers protect against common attacks (clickjacking, MIME sniffing,
+ * XSS, etc.) and enforce HTTPS in production. The CSP is intentionally
+ * restrictive since the admin UI uses only local assets (no CDN scripts).
+ *
+ * CSP nonces allow specific inline scripts (like the theme bootstrap) to
+ * execute while blocking unauthorized inline scripts. The nonce is generated
+ * once per request and available via app('csp-nonce') or the csp_nonce() helper.
  */
 class SecurityHeaders
 {
@@ -20,26 +24,41 @@ class SecurityHeaders
         $nonce = base64_encode(random_bytes(16));
         app()->instance('csp-nonce', $nonce);
 
+        /** @var Response $response */
         $response = $next($request);
 
-        $csp = implode('; ', [
+        $isProduction = config('app.env') === 'production';
+
+        if ($isProduction) {
+            $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+        }
+
+        $response->headers->set('X-Frame-Options', 'DENY');
+        $response->headers->set('X-Content-Type-Options', 'nosniff');
+        $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
+        $response->headers->set('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
+
+        $csp = $this->buildContentSecurityPolicy($nonce);
+        $response->headers->set('Content-Security-Policy', $csp);
+
+        $response->headers->remove('X-Powered-By');
+
+        return $response;
+    }
+
+    protected function buildContentSecurityPolicy(string $nonce): string
+    {
+        return implode('; ', [
             "default-src 'self'",
             "script-src 'self' 'nonce-{$nonce}'",
             "style-src 'self' 'unsafe-inline'",
             "img-src 'self' data: blob:",
             "font-src 'self'",
             "connect-src 'self'",
+            "form-action 'self'",
             "frame-ancestors 'none'",
             "base-uri 'self'",
-            "form-action 'self'",
+            "object-src 'none'",
         ]);
-
-        $response->headers->set('Content-Security-Policy', $csp);
-        $response->headers->set('X-Content-Type-Options', 'nosniff');
-        $response->headers->set('X-Frame-Options', 'DENY');
-        $response->headers->set('X-XSS-Protection', '1; mode=block');
-        $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
-
-        return $response;
     }
 }

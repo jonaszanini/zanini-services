@@ -93,6 +93,33 @@
     </div>
 
     <div class="admin-form-group">
+        <label>
+            <input type="checkbox" name="is_owner_cost" value="1" id="expense_is_owner_cost" @checked(old('is_owner_cost')) onchange="toggleOwnerCostFields()">
+            This is an owner cost (e.g. AC repair, major appliance)
+        </label>
+        <div class="admin-form-help">Owner costs are tracked separately and excluded from the partnership expense pool.</div>
+    </div>
+
+    <div class="admin-form-group" id="expense_owner_contribution_group" @if(!old('is_owner_cost')) style="display:none;" @endif>
+        <label for="expense_owner_contribution">Owner contribution (if any)</label>
+        @include('admin.partials.currency-input', [
+            'name' => 'owner_contribution',
+            'id' => 'expense_owner_contribution',
+            'value' => old('owner_contribution'),
+            'required' => false,
+        ])
+        <div class="admin-form-help">Amount the owner has already contributed toward this cost.</div>
+    </div>
+
+    <script>
+    function toggleOwnerCostFields() {
+        var isOwnerCost = document.getElementById('expense_is_owner_cost').checked;
+        var ownerContributionGroup = document.getElementById('expense_owner_contribution_group');
+        ownerContributionGroup.style.display = isOwnerCost ? '' : 'none';
+    }
+    </script>
+
+    <div class="admin-form-group">
         <label for="expense_notes">Notes</label>
         <textarea id="expense_notes" name="notes" class="admin-textarea" maxlength="1000">{{ old('notes') }}</textarea>
     </div>

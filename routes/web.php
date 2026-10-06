@@ -7,6 +7,8 @@ use App\Http\Controllers\Admin\MoorePark\AssignmentController as MoorePark_Assig
 use App\Http\Controllers\Admin\MoorePark\DashboardController as MoorePark_DashboardController;
 use App\Http\Controllers\Admin\MoorePark\EtransferEmailController as MoorePark_EtransferEmailController;
 use App\Http\Controllers\Admin\MoorePark\GuestController as MoorePark_GuestController;
+use App\Http\Controllers\Admin\MoorePark\ShortStayController as MoorePark_ShortStayController;
+use App\Http\Controllers\Admin\MoorePark\TenantCreditController as MoorePark_TenantCreditController;
 use App\Http\Controllers\Admin\MoorePark\RoomController as MoorePark_RoomController;
 use App\Http\Controllers\Admin\MoorePark\SettingsController as MoorePark_SettingsController;
 use App\Http\Controllers\Admin\MoorePark\TransactionController as MoorePark_TransactionController;
@@ -45,12 +47,16 @@ Route::prefix('admin')->name('admin.')->middleware(['auth'])->group(function () 
     Route::resource('items', ItemController::class)->except(['show']);
 
     Route::prefix('moore-park')->name('moore-park.')->group(function () {
+        // Item 6: Redirect /admin/moore-park to /admin/moore-park/dashboard
+        Route::redirect('/', '/admin/moore-park/dashboard');
+
         Route::get('/dashboard', [MoorePark_DashboardController::class, 'index'])->name('dashboard');
         Route::post('/dashboard/distributions', [MoorePark_DashboardController::class, 'storeDistribution'])->name('dashboard.distributions.store');
 
         Route::resource('rooms', MoorePark_RoomController::class)->except(['show']);
         Route::post('/rooms/{room}/archive', [MoorePark_RoomController::class, 'archive'])->name('rooms.archive');
         Route::post('/rooms/{room}/unarchive', [MoorePark_RoomController::class, 'unarchive'])->name('rooms.unarchive');
+
         Route::resource('guests', MoorePark_GuestController::class)->except(['show']);
         Route::post('/guests/{guest}/archive', [MoorePark_GuestController::class, 'archive'])->name('guests.archive');
         Route::post('/guests/{guest}/unarchive', [MoorePark_GuestController::class, 'unarchive'])->name('guests.unarchive');
@@ -88,5 +94,18 @@ Route::prefix('admin')->name('admin.')->middleware(['auth'])->group(function () 
             ->except(['show', 'index'])
             ->parameters(['etransfer-emails' => 'etransferEmail']);
         Route::resource('utilities', MoorePark_UtilityController::class)->except(['show', 'index']);
+
+        // Tenant credits
+        Route::get('/guests/{guest}/credits', [MoorePark_TenantCreditController::class, 'show'])->name('credits.show');
+        Route::post('/credits', [MoorePark_TenantCreditController::class, 'store'])->name('credits.store');
+        Route::post('/guests/{guest}/credits/apply', [MoorePark_TenantCreditController::class, 'apply'])->name('credits.apply');
+        Route::post('/guests/{guest}/credits/adjust', [MoorePark_TenantCreditController::class, 'adjust'])->name('credits.adjust');
+        Route::post('/guests/{guest}/credits/refund', [MoorePark_TenantCreditController::class, 'refund'])->name('credits.refund');
+
+        // Short stays (Airbnb, etc.)
+        Route::post('/short-stays', [MoorePark_ShortStayController::class, 'store'])->name('short-stays.store');
+        Route::put('/short-stays/{shortStay}', [MoorePark_ShortStayController::class, 'update'])->name('short-stays.update');
+        Route::post('/short-stays/{shortStay}/mark-paid', [MoorePark_ShortStayController::class, 'markPaid'])->name('short-stays.mark-paid');
+        Route::delete('/short-stays/{shortStay}', [MoorePark_ShortStayController::class, 'destroy'])->name('short-stays.destroy');
     });
 });

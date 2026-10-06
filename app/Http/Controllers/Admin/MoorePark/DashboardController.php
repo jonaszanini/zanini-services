@@ -3,8 +3,9 @@
 namespace App\Http\Controllers\Admin\MoorePark;
 
 use App\Http\Controllers\Controller;
-use App\Models\MoorePark\Assignment;
 use App\Models\MoorePark\Guest;
+use App\Models\MoorePark\Room;
+use App\Models\MoorePark\ShortStay;
 use App\Models\MoorePark\Transaction;
 use App\Services\MoorePark\MonthlyInitializationService;
 use App\Services\MoorePark\SplitEngineService;
@@ -33,7 +34,7 @@ class DashboardController extends Controller
 
         $query = Transaction::query()
             ->with(['assignment.guest', 'assignment.room', 'utility', 'guest', 'etransferEmail'])
-            ->where('month', $month->toDateString());
+            ->whereDate('month', $month->toDateString());
 
         if ($typeFilter !== '') {
             $query->where('type', $typeFilter);
@@ -49,19 +50,22 @@ class DashboardController extends Controller
             $editTransaction = Transaction::find($editId);
         }
 
-        $shortStays = Assignment::query()
-            ->with(['guest', 'room'])
-            ->where('is_long_term', false)
-            ->where('start_date', '<=', $monthEnd)
-            ->where(function ($q) use ($monthStart) {
-                $q->whereNull('end_date')->orWhere('end_date', '>=', $monthStart);
+        $shortStays = ShortStay::query()
+            ->with('room')
+            ->where(function ($q) use ($month, $monthEnd) {
+                $q->whereBetween('check_in', [$month, $monthEnd])
+                    ->orWhereBetween('check_out', [$month, $monthEnd])
+                    ->orWhere(function ($q2) use ($month, $monthEnd) {
+                        $q2->where('check_in', '<', $month)
+                            ->where('check_out', '>', $monthEnd);
+                    });
             })
-            ->orderBy('start_date')
+            ->orderBy('check_in')
             ->get();
 
         $ownerCosts = Transaction::query()
             ->with(['utility'])
-            ->where('month', $month->toDateString())
+            ->whereDate('month', $month->toDateString())
             ->where('paid_by', Transaction::PARTNER_LANDLORD)
             ->whereIn('type', Transaction::EXPENSE_TYPES)
             ->orderByDesc('paid_at')
@@ -76,14 +80,15 @@ class DashboardController extends Controller
             'canInitializeMonth' => $this->monthlyInitialization->hasPendingWorkForMonth($month),
             'canSyncUtilities' => $this->monthlyInitialization->hasMissingUtilitiesForMonth($month),
             'guests' => Guest::active()->orderBy('name')->get(),
+            'rooms' => Room::active()->orderBy('floor')->orderBy('name')->get(),
+            'shortStays' => $shortStays,
+            'ownerCosts' => $ownerCosts,
             'openModal' => old('_modal', $request->query('modal')),
             'editTransaction' => $editTransaction,
             'partnerConstants' => [
                 'landlord' => Transaction::PARTNER_LANDLORD,
                 'manager' => Transaction::PARTNER_MANAGER,
             ],
-            'shortStays' => $shortStays,
-            'ownerCosts' => $ownerCosts,
         ]);
     }
 
