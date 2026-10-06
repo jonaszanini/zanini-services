@@ -50,13 +50,20 @@ class MonthlyInitializationService
         $created = 0;
 
         Utility::where('is_active', true)->each(function (Utility $utility) use ($monthStart, &$created) {
-            $transaction = Transaction::firstOrCreate(
+            $exists = Transaction::where('type', Transaction::TYPE_UTILITY_EXPENSE)
+                ->where('utility_id', $utility->id)
+                ->whereDate('month', $monthStart)
+                ->exists();
+
+            if ($exists) {
+                return;
+            }
+
+            Transaction::create(
                 [
                     'type' => Transaction::TYPE_UTILITY_EXPENSE,
                     'utility_id' => $utility->id,
-                    'month' => $monthStart->toDateString(),
-                ],
-                [
+                    'month' => $monthStart,
                     'amount' => $utility->monthlyChargeAmount(),
                     'expected_amount' => $utility->monthlyChargeAmount(),
                     'status' => Transaction::STATUS_PENDING,
@@ -67,9 +74,7 @@ class MonthlyInitializationService
                 ]
             );
 
-            if ($transaction->wasRecentlyCreated) {
-                $created++;
-            }
+            $created++;
         });
 
         return $created;

@@ -95,11 +95,6 @@ class Guest extends Model
             ->exists();
     }
 
-    public function isArchived(): bool
-    {
-        return $this->archived_at !== null;
-    }
-
     public function archive(): void
     {
         $this->update(['archived_at' => now()]);
@@ -108,15 +103,5 @@ class Guest extends Model
     public function unarchive(): void
     {
         $this->update(['archived_at' => null]);
-    }
-
-    public function scopeActive($query)
-    {
-        return $query->whereNull('archived_at');
-    }
-
-    public function scopeArchived($query)
-    {
-        return $query->whereNotNull('archived_at');
     }
 }

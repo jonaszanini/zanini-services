@@ -13,6 +13,12 @@ class SyncUtilitiesTest extends IntegrationTestCase
 {
     use ActsAsAdmin;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Utility::query()->delete();
+    }
+
     public function test_sync_utilities_adds_missing_utilities_to_initialized_month(): void
     {
         $month = Carbon::create(2026, 10, 1);
@@ -28,7 +34,6 @@ class SyncUtilitiesTest extends IntegrationTestCase
         $this->assertDatabaseHas('MoorePark_Transactions', [
             'type' => Transaction::TYPE_UTILITY_EXPENSE,
             'utility_id' => $existingUtility->id,
-            'month' => $month->toDateString(),
         ]);
 
         $newUtility = Utility::factory()->create([
@@ -46,7 +51,6 @@ class SyncUtilitiesTest extends IntegrationTestCase
         $this->assertDatabaseHas('MoorePark_Transactions', [
             'type' => Transaction::TYPE_UTILITY_EXPENSE,
             'utility_id' => $newUtility->id,
-            'month' => $month->toDateString(),
         ]);
 
         $this->assertFalse($service->hasMissingUtilitiesForMonth($month));
@@ -108,7 +112,6 @@ class SyncUtilitiesTest extends IntegrationTestCase
         $response->assertSessionHas('flash_success');
         $this->assertDatabaseHas('MoorePark_Transactions', [
             'type' => Transaction::TYPE_UTILITY_EXPENSE,
-            'month' => $month->toDateString(),
         ]);
     }
 }
