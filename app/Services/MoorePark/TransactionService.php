@@ -14,6 +14,7 @@ class TransactionService
             'amount' => ['required', 'numeric', 'min:0.01', 'max:99999.99'],
             'payment_method' => ['required', 'string', 'in:'.implode(',', Transaction::METHODS)],
             'paid_date' => ['nullable', 'date'],
+            'paid_by' => ['nullable', 'string', 'in:'.implode(',', Transaction::PARTNERS)],
         ];
     }
 
@@ -35,14 +36,20 @@ class TransactionService
         }
 
         return DB::transaction(function () use ($transaction, $data, $paidAt, $paidAmount, $dueAmount, $expectedAmount) {
-            $transaction->update([
+            $updateData = [
                 'amount' => $paidAmount,
                 'expected_amount' => $expectedAmount,
                 'status' => Transaction::STATUS_PAID,
                 'paid_at' => $paidAt,
                 'payment_method' => $data['payment_method'],
                 'etransfer_email_id' => null,
-            ]);
+            ];
+
+            if (in_array($transaction->type, Transaction::EXPENSE_TYPES, true)) {
+                $updateData['paid_by'] = $data['paid_by'] ?? null;
+            }
+
+            $transaction->update($updateData);
 
             // Partial rent payment: leave the unpaid balance as a new pending line.
             if (
@@ -138,6 +145,7 @@ class TransactionService
             'paid_by' => ['nullable', 'string', 'in:'.implode(',', Transaction::PARTNERS)],
             'status' => ['required', 'string', 'in:'.implode(',', Transaction::STATUSES)],
             'payment_method' => ['nullable', 'string', 'in:'.implode(',', Transaction::METHODS)],
+            'paid_date' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ];
     }
@@ -148,6 +156,7 @@ class TransactionService
             'guest_id' => ['required', 'exists:MoorePark_Guests,id'],
             'amount' => ['required', 'numeric', 'min:0.01', 'max:99999.99'],
             'month' => ['required', 'date_format:Y-m-d'],
+            'paid_date' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ];
     }
@@ -157,6 +166,13 @@ class TransactionService
         $isPaid = $data['status'] === Transaction::STATUS_PAID;
         $amount = round((float) $data['amount'], 2);
 
+        $paidAt = null;
+        if ($isPaid) {
+            $paidAt = ! empty($data['paid_date'])
+                ? Carbon::parse($data['paid_date'])->endOfDay()
+                : now();
+        }
+
         return Transaction::create([
             'type' => Transaction::TYPE_SUPPLY_EXPENSE,
             'amount' => $amount,
@@ -164,7 +180,7 @@ class TransactionService
             'status' => $data['status'],
             'month' => Carbon::parse($data['month'])->startOfMonth(),
             'due_date' => Carbon::parse($data['month'])->startOfMonth(),
-            'paid_at' => $isPaid ? now() : null,
+            'paid_at' => $paidAt,
             'payment_method' => $isPaid ? ($data['payment_method'] ?? Transaction::METHOD_ETRANSFER) : null,
             'paid_by' => $data['paid_by'] ?? null,
             'description' => $data['description'],
@@ -176,17 +192,176 @@ class TransactionService
     {
         $amount = round((float) $data['amount'], 2);
 
+        $paidAt = ! empty($data['paid_date'])
+            ? Carbon::parse($data['paid_date'])->endOfDay()
+            : now();
+
         return Transaction::create([
             'type' => Transaction::TYPE_GUEST_REFUND,
             'amount' => $amount,
             'expected_amount' => $amount,
             'status' => Transaction::STATUS_PAID,
             'month' => Carbon::parse($data['month'])->startOfMonth(),
-            'paid_at' => now(),
+            'paid_at' => $paidAt,
             'payment_method' => Transaction::METHOD_CASH,
             'guest_id' => $data['guest_id'],
             'description' => 'Guest refund',
             'notes' => $data['notes'] ?? null,
         ]);
+    }
+
+    public function updateExpense(Transaction $transaction, array $data): Transaction
+    {
+        if ($transaction->type !== Transaction::TYPE_SUPPLY_EXPENSE) {
+            throw new \InvalidArgumentException('Only supply expenses can be updated with this method.');
+        }
+
+        $isPaid = $data['status'] === Transaction::STATUS_PAID;
+        $amount = round((float) $data['amount'], 2);
+
+        $paidAt = null;
+        if ($isPaid) {
+            $paidAt = ! empty($data['paid_date'])
+                ? Carbon::parse($data['paid_date'])->endOfDay()
+                : ($transaction->paid_at ?? now());
+        }
+
+        $transaction->update([
+            'amount' => $amount,
+            'expected_amount' => $amount,
+            'status' => $data['status'],
+            'month' => Carbon::parse($data['month'])->startOfMonth(),
+            'due_date' => Carbon::parse($data['month'])->startOfMonth(),
+            'paid_at' => $paidAt,
+            'payment_method' => $isPaid ? ($data['payment_method'] ?? Transaction::METHOD_ETRANSFER) : null,
+            'paid_by' => $data['paid_by'] ?? null,
+            'description' => $data['description'],
+            'notes' => $data['notes'] ?? null,
+        ]);
+
+        return $transaction->fresh();
+    }
+
+    public function updateRefund(Transaction $transaction, array $data): Transaction
+    {
+        if ($transaction->type !== Transaction::TYPE_GUEST_REFUND) {
+            throw new \InvalidArgumentException('Only guest refunds can be updated with this method.');
+        }
+
+        $amount = round((float) $data['amount'], 2);
+
+        $paidAt = ! empty($data['paid_date'])
+            ? Carbon::parse($data['paid_date'])->endOfDay()
+            : ($transaction->paid_at ?? now());
+
+        $transaction->update([
+            'amount' => $amount,
+            'expected_amount' => $amount,
+            'month' => Carbon::parse($data['month'])->startOfMonth(),
+            'paid_at' => $paidAt,
+            'guest_id' => $data['guest_id'],
+            'notes' => $data['notes'] ?? null,
+        ]);
+
+        return $transaction->fresh();
+    }
+
+    public function updateDistribution(Transaction $transaction, array $data): Transaction
+    {
+        if ($transaction->type !== Transaction::TYPE_DISTRIBUTION) {
+            throw new \InvalidArgumentException('Only distributions can be updated with this method.');
+        }
+
+        $paidAt = ! empty($data['paid_date'])
+            ? Carbon::parse($data['paid_date'])->endOfDay()
+            : ($transaction->paid_at ?? now());
+
+        $transaction->update([
+            'amount' => $data['amount'],
+            'month' => Carbon::parse($data['month'])->startOfMonth(),
+            'paid_at' => $paidAt,
+            'notes' => $data['notes'] ?? null,
+        ]);
+
+        return $transaction->fresh();
+    }
+
+    public function updatePaidUtility(Transaction $transaction, array $data): Transaction
+    {
+        if ($transaction->type !== Transaction::TYPE_UTILITY_EXPENSE) {
+            throw new \InvalidArgumentException('Only utility expenses can be updated with this method.');
+        }
+
+        if ($transaction->status !== Transaction::STATUS_PAID) {
+            throw new \InvalidArgumentException('Only paid utilities can be edited. Mark it paid first.');
+        }
+
+        $paidAt = ! empty($data['paid_date'])
+            ? Carbon::parse($data['paid_date'])->endOfDay()
+            : ($transaction->paid_at ?? now());
+
+        $transaction->update([
+            'amount' => $data['amount'],
+            'paid_at' => $paidAt,
+            'payment_method' => $data['payment_method'] ?? Transaction::METHOD_ETRANSFER,
+            'paid_by' => $data['paid_by'] ?? null,
+        ]);
+
+        return $transaction->fresh();
+    }
+
+    public function revertUtilityPayment(Transaction $transaction): Transaction
+    {
+        if ($transaction->type !== Transaction::TYPE_UTILITY_EXPENSE) {
+            throw new \InvalidArgumentException('Only utility expenses can be reverted with this method.');
+        }
+
+        if ($transaction->status !== Transaction::STATUS_PAID) {
+            throw new \InvalidArgumentException('Only paid utilities can be reverted.');
+        }
+
+        $transaction->update([
+            'status' => Transaction::STATUS_PENDING,
+            'paid_at' => null,
+            'payment_method' => null,
+            'paid_by' => null,
+        ]);
+
+        return $transaction->fresh();
+    }
+
+    public function deleteTransaction(Transaction $transaction): void
+    {
+        $allowedTypes = [
+            Transaction::TYPE_SUPPLY_EXPENSE,
+            Transaction::TYPE_GUEST_REFUND,
+            Transaction::TYPE_DISTRIBUTION,
+        ];
+
+        if (! in_array($transaction->type, $allowedTypes, true)) {
+            throw new \InvalidArgumentException('Only expenses, refunds, and distributions can be deleted.');
+        }
+
+        $transaction->delete();
+    }
+
+    public static function distributionValidationRules(): array
+    {
+        return [
+            'amount' => ['required', 'numeric', 'min:0.01', 'max:99999.99'],
+            'month' => ['required', 'date_format:Y-m-d'],
+            'paid_date' => ['nullable', 'date'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ];
+    }
+
+    public static function paidUtilityValidationRules(): array
+    {
+        return [
+            'amount' => ['required', 'numeric', 'min:0.01', 'max:99999.99'],
+            'paid_date' => ['nullable', 'date'],
+            'payment_method' => ['required', 'string', 'in:'.implode(',', Transaction::METHODS)],
+            'paid_by' => ['nullable', 'string', 'in:'.implode(',', Transaction::PARTNERS)],
+        ];
     }
 }

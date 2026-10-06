@@ -63,8 +63,18 @@ Route::prefix('admin')->name('admin.')->middleware(['auth'])->group(function () 
         Route::post('/transactions/{transaction}/revert-paid', [MoorePark_TransactionController::class, 'revertPaid'])->name('transactions.revert-paid');
         Route::get('/transactions/expenses/create', [MoorePark_TransactionController::class, 'createExpense'])->name('transactions.expenses.create');
         Route::post('/transactions/expenses', [MoorePark_TransactionController::class, 'storeExpense'])->name('transactions.expenses.store');
+        Route::get('/transactions/expenses/{transaction}/edit', [MoorePark_TransactionController::class, 'editExpense'])->name('transactions.expenses.edit');
+        Route::put('/transactions/expenses/{transaction}', [MoorePark_TransactionController::class, 'updateExpense'])->name('transactions.expenses.update');
         Route::get('/transactions/refunds/create', [MoorePark_TransactionController::class, 'createRefund'])->name('transactions.refunds.create');
         Route::post('/transactions/refunds', [MoorePark_TransactionController::class, 'storeRefund'])->name('transactions.refunds.store');
+        Route::get('/transactions/refunds/{transaction}/edit', [MoorePark_TransactionController::class, 'editRefund'])->name('transactions.refunds.edit');
+        Route::put('/transactions/refunds/{transaction}', [MoorePark_TransactionController::class, 'updateRefund'])->name('transactions.refunds.update');
+        Route::get('/transactions/distributions/{transaction}/edit', [MoorePark_TransactionController::class, 'editDistribution'])->name('transactions.distributions.edit');
+        Route::put('/transactions/distributions/{transaction}', [MoorePark_TransactionController::class, 'updateDistribution'])->name('transactions.distributions.update');
+        Route::get('/transactions/utilities/{transaction}/edit', [MoorePark_TransactionController::class, 'editUtility'])->name('transactions.utilities.edit');
+        Route::put('/transactions/utilities/{transaction}', [MoorePark_TransactionController::class, 'updateUtility'])->name('transactions.utilities.update');
+        Route::post('/transactions/utilities/{transaction}/revert', [MoorePark_TransactionController::class, 'revertUtility'])->name('transactions.utilities.revert');
+        Route::delete('/transactions/{transaction}', [MoorePark_TransactionController::class, 'destroy'])->name('transactions.destroy');
 
         Route::get('/settings', [MoorePark_SettingsController::class, 'index'])->name('settings.index');
         Route::put('/settings', [MoorePark_SettingsController::class, 'update'])->name('settings.update');

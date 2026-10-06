@@ -115,4 +115,28 @@
     <x-admin-modal id="distribution-modal" title="Log a Partner Distribution" :open="($openModal ?? '') === 'distribution'">
         @include('admin.moore-park.partials.distribution-form', ['month' => $month, 'redirect' => 'dashboard'])
     </x-admin-modal>
+
+    @if ($editTransaction && $editTransaction->type === \App\Models\MoorePark\Transaction::TYPE_SUPPLY_EXPENSE)
+        <x-admin-modal id="edit-expense-modal" title="Edit expense" :open="($openModal ?? '') === 'edit-expense'">
+            @include('admin.moore-park.transactions._edit-expense-form', ['transaction' => $editTransaction, 'month' => $month])
+        </x-admin-modal>
+    @endif
+
+    @if ($editTransaction && $editTransaction->type === \App\Models\MoorePark\Transaction::TYPE_GUEST_REFUND)
+        <x-admin-modal id="edit-refund-modal" title="Edit refund" :open="($openModal ?? '') === 'edit-refund'">
+            @include('admin.moore-park.transactions._edit-refund-form', ['transaction' => $editTransaction, 'month' => $month, 'guests' => $guests])
+        </x-admin-modal>
+    @endif
+
+    @if ($editTransaction && $editTransaction->type === \App\Models\MoorePark\Transaction::TYPE_DISTRIBUTION)
+        <x-admin-modal id="edit-distribution-modal" title="Edit distribution" :open="($openModal ?? '') === 'edit-distribution'">
+            @include('admin.moore-park.transactions._edit-distribution-form', ['transaction' => $editTransaction, 'month' => $month])
+        </x-admin-modal>
+    @endif
+
+    @if ($editTransaction && $editTransaction->type === \App\Models\MoorePark\Transaction::TYPE_UTILITY_EXPENSE && $editTransaction->status === \App\Models\MoorePark\Transaction::STATUS_PAID)
+        <x-admin-modal id="edit-utility-modal" title="Edit utility payment" :open="($openModal ?? '') === 'edit-utility'">
+            @include('admin.moore-park.transactions._edit-utility-form', ['transaction' => $editTransaction, 'month' => $month])
+        </x-admin-modal>
+    @endif
 @endsection
