@@ -7,10 +7,14 @@
  *
  * Mobile-first: base rules target small screens; min-width media queries
  * progressively enhance the layout at >=768px and >=900px.
+ *
+ * DARK MODE: The theme is controlled via [data-theme="dark"] on <html>.
+ * All color tokens are defined as CSS variables and overridden in dark mode.
+ * New components MUST use these variables instead of hardcoded colors.
  */
 
 /* ------------------------------------------------------------------ */
-/* Design tokens                                                       */
+/* Design tokens (Light theme - default)                               */
 /* ------------------------------------------------------------------ */
 :root {
   /* Brand */
@@ -26,6 +30,7 @@
   /* Surfaces & text */
   --admin-bg: #f8fafc;
   --admin-surface: #ffffff;
+  --admin-surface-elevated: #ffffff;
   --admin-border: #e2e8f0;
   --admin-muted: #64748b;
   --admin-text: #0f172a;
@@ -41,10 +46,22 @@
   /* Status colors */
   --admin-success: #16a34a;
   --admin-success-soft: #f0fdf4;
+  --admin-success-text: #166534;
   --admin-warning: #d97706;
   --admin-warning-soft: #fffbeb;
+  --admin-warning-text: #92400e;
   --admin-danger: #dc2626;
   --admin-danger-soft: #fef2f2;
+  --admin-danger-text: #991b1b;
+
+  /* Neutral badge colors */
+  --admin-neutral-soft: #f1f5f9;
+  --admin-neutral-text: #64748b;
+
+  /* Ledger row tints */
+  --admin-ledger-rent: #ecfdf5;
+  --admin-ledger-expense: #fef2f2;
+  --admin-ledger-distribution: #fefce8;
 
   /* Shape & sizing */
   --admin-radius: 10px;
@@ -56,6 +73,108 @@
 
   --admin-topbar-height: 60px;
   --admin-sidebar-width: 240px;
+
+  /* Table hover */
+  --admin-table-hover: #f8fafc;
+
+  /* Button hover (ghost/secondary) */
+  --admin-btn-hover: #f1f5f9;
+
+  /* Auth page gradient */
+  --admin-auth-gradient: radial-gradient(circle at top, #eef2ff 0%, var(--admin-bg) 60%);
+
+  /* Link color */
+  --admin-link: var(--admin-primary);
+
+  /* Input background */
+  --admin-input-bg: var(--admin-surface);
+
+  /* Modal backdrop */
+  --admin-modal-backdrop: rgba(15, 23, 42, 0.45);
+
+  /* FAB shadow */
+  --admin-fab-shadow: 0 4px 14px rgba(15, 23, 42, 0.25);
+  --admin-fab-secondary-shadow: 0 4px 10px rgba(15, 23, 42, 0.12);
+
+  /* Pagination disabled */
+  --admin-pagination-disabled-opacity: 0.5;
+}
+
+/* ------------------------------------------------------------------ */
+/* Design tokens (Dark theme)                                          */
+/* ------------------------------------------------------------------ */
+[data-theme="dark"] {
+  /* Brand - slightly brighter for dark bg */
+  --admin-primary: #6366f1;
+  --admin-primary-hover: #818cf8;
+  --admin-primary-active: #a5b4fc;
+  --admin-primary-ring: rgba(99, 102, 241, 0.4);
+  --admin-primary-soft: rgba(99, 102, 241, 0.15);
+
+  /* Accent gradient */
+  --admin-accent-grad: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+
+  /* Surfaces & text */
+  --admin-bg: #0f172a;
+  --admin-surface: #1e293b;
+  --admin-surface-elevated: #334155;
+  --admin-border: #334155;
+  --admin-muted: #94a3b8;
+  --admin-text: #f1f5f9;
+
+  /* Sidebar (slightly lighter than bg in dark mode) */
+  --admin-sidebar-bg: #1e293b;
+  --admin-sidebar-border: rgba(255, 255, 255, 0.06);
+  --admin-sidebar-text: #94a3b8;
+  --admin-sidebar-text-active: #ffffff;
+  --admin-sidebar-active-bg: rgba(99, 102, 241, 0.3);
+  --admin-sidebar-hover-bg: rgba(255, 255, 255, 0.05);
+
+  /* Status colors - adjusted for dark backgrounds */
+  --admin-success: #22c55e;
+  --admin-success-soft: rgba(34, 197, 94, 0.15);
+  --admin-success-text: #86efac;
+  --admin-warning: #f59e0b;
+  --admin-warning-soft: rgba(245, 158, 11, 0.15);
+  --admin-warning-text: #fcd34d;
+  --admin-danger: #ef4444;
+  --admin-danger-soft: rgba(239, 68, 68, 0.15);
+  --admin-danger-text: #fca5a5;
+
+  /* Neutral badge colors */
+  --admin-neutral-soft: rgba(148, 163, 184, 0.15);
+  --admin-neutral-text: #94a3b8;
+
+  /* Ledger row tints - darker versions */
+  --admin-ledger-rent: rgba(34, 197, 94, 0.1);
+  --admin-ledger-expense: rgba(239, 68, 68, 0.1);
+  --admin-ledger-distribution: rgba(234, 179, 8, 0.1);
+
+  /* Shadow - stronger for dark mode */
+  --admin-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
+  --admin-shadow-md: 0 4px 16px rgba(0, 0, 0, 0.4);
+
+  /* Table hover */
+  --admin-table-hover: #334155;
+
+  /* Button hover (ghost/secondary) */
+  --admin-btn-hover: #334155;
+
+  /* Auth page gradient */
+  --admin-auth-gradient: radial-gradient(circle at top, #1e293b 0%, var(--admin-bg) 60%);
+
+  /* Link color */
+  --admin-link: #818cf8;
+
+  /* Input background */
+  --admin-input-bg: #0f172a;
+
+  /* Modal backdrop */
+  --admin-modal-backdrop: rgba(0, 0, 0, 0.6);
+
+  /* FAB shadow */
+  --admin-fab-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+  --admin-fab-secondary-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
 }
 
 /* ------------------------------------------------------------------ */
@@ -80,7 +199,7 @@ body {
 }
 
 a {
-  color: var(--admin-primary);
+  color: var(--admin-link);
   text-decoration: none;
 }
 
@@ -311,20 +430,20 @@ p {
 
 .admin-flash--success {
   background: var(--admin-success-soft);
-  color: #166534;
-  border-color: #bbf7d0;
+  color: var(--admin-success-text);
+  border-color: var(--admin-success);
 }
 
 .admin-flash--warning {
   background: var(--admin-warning-soft);
-  color: #92400e;
-  border-color: #fde68a;
+  color: var(--admin-warning-text);
+  border-color: var(--admin-warning);
 }
 
 .admin-flash--error {
   background: var(--admin-danger-soft);
-  color: #991b1b;
-  border-color: #fecaca;
+  color: var(--admin-danger-text);
+  border-color: var(--admin-danger);
 }
 
 /* ------------------------------------------------------------------ */
@@ -375,7 +494,7 @@ p {
 }
 
 .admin-btn:hover {
-  background: #f1f5f9;
+  background: var(--admin-btn-hover);
   text-decoration: none;
 }
 
@@ -402,7 +521,7 @@ p {
 }
 
 .admin-btn--ghost:hover {
-  background: #f1f5f9;
+  background: var(--admin-btn-hover);
   color: var(--admin-text);
 }
 
@@ -413,8 +532,9 @@ p {
 }
 
 .admin-btn--danger:hover {
-  background: #b91c1c;
-  border-color: #b91c1c;
+  background: #dc2626;
+  border-color: #dc2626;
+  opacity: 0.9;
 }
 
 /* --sm is not shorter, only tighter horizontally, to preserve the 44px target */
@@ -464,7 +584,7 @@ p {
   font-size: var(--admin-control-font-size);
   font-family: inherit;
   color: var(--admin-text);
-  background: var(--admin-surface);
+  background: var(--admin-input-bg);
   border: 1px solid var(--admin-border);
   border-radius: var(--admin-radius-sm);
 }
@@ -652,7 +772,7 @@ p {
 }
 
 .admin-table tbody tr:hover {
-  background: #f8fafc;
+  background: var(--admin-table-hover);
 }
 
 .admin-table__actions {
@@ -680,32 +800,32 @@ p {
 
 .admin-badge--active {
   background: var(--admin-success-soft);
-  color: #166534;
+  color: var(--admin-success-text);
 }
 
 .admin-badge--archived {
-  background: #f1f5f9;
-  color: var(--admin-muted);
+  background: var(--admin-neutral-soft);
+  color: var(--admin-neutral-text);
 }
 
 .admin-badge--paid,
 .admin-badge--applied,
 .admin-badge--occupied {
   background: var(--admin-success-soft);
-  color: #166534;
+  color: var(--admin-success-text);
 }
 
 .admin-badge--pending,
 .admin-badge--held {
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--admin-warning-soft);
+  color: var(--admin-warning-text);
 }
 
 .admin-badge--refunded,
 .admin-badge--ended,
 .admin-badge--vacant {
-  background: #f1f5f9;
-  color: var(--admin-muted);
+  background: var(--admin-neutral-soft);
+  color: var(--admin-neutral-text);
 }
 
 .admin-badge--owner {
@@ -775,15 +895,15 @@ p {
 }
 
 .mp-ledger-row--rent {
-  background: #ecfdf5;
+  background: var(--admin-ledger-rent);
 }
 
 .mp-ledger-row--expense {
-  background: #fef2f2;
+  background: var(--admin-ledger-expense);
 }
 
 .mp-ledger-row--distribution {
-  background: #fefce8;
+  background: var(--admin-ledger-distribution);
 }
 
 .mp-ledger-mark-paid {
@@ -817,7 +937,7 @@ p {
 }
 
 .mp-ledger-mark-paid--danger:hover {
-  background: rgba(220, 53, 69, 0.08);
+  background: var(--admin-danger-soft);
 }
 
 .mp-ledger-diff {
@@ -826,11 +946,11 @@ p {
 }
 
 .mp-ledger-diff--over {
-  color: #166534;
+  color: var(--admin-success-text);
 }
 
 .mp-ledger-diff--under {
-  color: #b91c1c;
+  color: var(--admin-danger-text);
 }
 
 /* Floating action buttons (Financial Ledger quick-add) */
@@ -858,7 +978,7 @@ p {
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.25);
+  box-shadow: var(--admin-fab-shadow);
 }
 
 .admin-fab:hover {
@@ -874,11 +994,11 @@ button.admin-fab {
   background: var(--admin-surface);
   color: var(--admin-text);
   border: 1px solid var(--admin-border);
-  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.12);
+  box-shadow: var(--admin-fab-secondary-shadow);
 }
 
 .admin-fab--secondary:hover {
-  background: #f8fafc;
+  background: var(--admin-btn-hover);
 }
 
 /* ------------------------------------------------------------------ */
@@ -901,7 +1021,7 @@ button.admin-fab {
 .admin-modal__backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(15, 23, 42, 0.45);
+  background: var(--admin-modal-backdrop);
 }
 
 .admin-modal__dialog {
@@ -947,7 +1067,7 @@ button.admin-fab {
 }
 
 .admin-modal__close:hover {
-  background: #f1f5f9;
+  background: var(--admin-btn-hover);
   color: var(--admin-text);
 }
 
@@ -1061,7 +1181,7 @@ button.admin-fab {
   align-items: center;
   justify-content: center;
   padding: 24px 16px;
-  background: radial-gradient(circle at top, #eef2ff 0%, var(--admin-bg) 60%);
+  background: var(--admin-auth-gradient);
 }
 
 .admin-auth-card {
@@ -1122,7 +1242,7 @@ button.admin-fab {
 }
 
 .admin-pagination a:hover {
-  background: #f1f5f9;
+  background: var(--admin-btn-hover);
   text-decoration: none;
 }
 
@@ -1135,4 +1255,106 @@ button.admin-fab {
 .admin-pagination .is-disabled {
   color: var(--admin-muted);
   opacity: 0.5;
+}
+
+/* ------------------------------------------------------------------ */
+/* Theme toggle                                                        */
+/* ------------------------------------------------------------------ */
+.admin-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--admin-control-height);
+  height: var(--admin-control-height);
+  border-radius: var(--admin-radius-sm);
+  border: 1px solid var(--admin-border);
+  background: var(--admin-surface);
+  color: var(--admin-muted);
+  cursor: pointer;
+  font-size: 18px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.admin-theme-toggle:hover {
+  background: var(--admin-btn-hover);
+  color: var(--admin-text);
+}
+
+.admin-theme-toggle:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--admin-primary-ring);
+}
+
+.admin-theme-toggle__icon--light,
+.admin-theme-toggle__icon--dark {
+  display: none;
+}
+
+[data-theme="light"] .admin-theme-toggle__icon--light,
+:root:not([data-theme]) .admin-theme-toggle__icon--light {
+  display: inline;
+}
+
+[data-theme="dark"] .admin-theme-toggle__icon--dark {
+  display: inline;
+}
+
+/* Archive filter toggle */
+.admin-archive-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  height: var(--admin-control-height);
+  border-radius: var(--admin-radius-sm);
+  border: 1px solid var(--admin-border);
+  background: var(--admin-surface);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--admin-muted);
+  text-decoration: none;
+}
+
+.admin-archive-toggle:hover {
+  background: var(--admin-btn-hover);
+  text-decoration: none;
+}
+
+.admin-archive-toggle.is-active {
+  background: var(--admin-primary-soft);
+  border-color: var(--admin-primary);
+  color: var(--admin-primary);
+}
+
+/* Empty state placeholder */
+.admin-empty-state {
+  padding: 24px 16px;
+  text-align: center;
+  color: var(--admin-muted);
+  font-size: 14px;
+  border: 1px dashed var(--admin-border);
+  border-radius: var(--admin-radius);
+  background: var(--admin-surface);
+  margin-bottom: 20px;
+}
+
+.admin-empty-state__title {
+  font-weight: 600;
+  color: var(--admin-text);
+  margin-bottom: 4px;
+}
+
+/* Section header with action */
+.admin-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.admin-section-header__title {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0;
 }

@@ -1,0 +1,91 @@
+---
+description: Dark mode theming rules for Zanini Services admin UI
+alwaysApply: true
+---
+
+# Dark Mode Requirements
+
+Every new or modified UI component must support both light and dark themes.
+
+## Mandatory CSS Variable Usage
+
+**NEVER** use hardcoded colors in CSS or inline styles. Always use the design tokens from `public/css/admin.css`:
+
+### Backgrounds
+- `--admin-bg` — page background
+- `--admin-surface` — card/panel background
+- `--admin-surface-elevated` — elevated surfaces (modals)
+- `--admin-input-bg` — form input background
+
+### Text
+- `--admin-text` — primary text
+- `--admin-muted` — secondary/helper text
+- `--admin-link` — link color
+
+### Borders & Dividers
+- `--admin-border` — all borders
+
+### Status Colors
+- Success: `--admin-success`, `--admin-success-soft`, `--admin-success-text`
+- Warning: `--admin-warning`, `--admin-warning-soft`, `--admin-warning-text`
+- Danger: `--admin-danger`, `--admin-danger-soft`, `--admin-danger-text`
+- Neutral: `--admin-neutral-soft`, `--admin-neutral-text`
+
+### Brand
+- `--admin-primary`, `--admin-primary-hover`, `--admin-primary-soft`, `--admin-primary-ring`
+
+## Testing Requirements
+
+Before marking any UI task complete:
+
+1. Toggle to dark mode and verify the change looks correct
+2. Toggle to light mode and verify the change looks correct
+3. Check text contrast meets WCAG AA (4.5:1 for normal text, 3:1 for large)
+4. Verify colored badges/alerts are distinguishable
+
+## Screenshot Requirements
+
+When providing screenshots of UI changes, always include:
+- One screenshot in light mode
+- One screenshot in dark mode
+
+## Adding New Colors
+
+If you need a new color token:
+
+1. Add it to `:root { }` in `admin.css` for light mode
+2. Add it to `[data-theme="dark"] { }` in `admin.css` for dark mode
+3. Document it in `docs/UI_GUIDELINES.md`
+4. Never add one without the other
+
+## Example — Correct Usage
+
+```css
+/* GOOD: Using variables */
+.my-component {
+  background: var(--admin-surface);
+  color: var(--admin-text);
+  border: 1px solid var(--admin-border);
+}
+
+.my-component__highlight {
+  background: var(--admin-success-soft);
+  color: var(--admin-success-text);
+}
+```
+
+```blade
+{{-- GOOD: Inline styles with variables --}}
+<span style="color: var(--admin-muted);">Helper text</span>
+```
+
+## Example — Incorrect Usage
+
+```css
+/* BAD: Hardcoded colors will break in dark mode */
+.my-component {
+  background: #ffffff;
+  color: #333333;
+  border: 1px solid #e5e5e5;
+}
+```

@@ -50,9 +50,6 @@ class GuestService
         return $guest;
     }
 
-    /**
-     * Delete a guest if they have no payment history, otherwise throw.
-     */
     public function delete(Guest $guest): void
     {
         if ($guest->hasPaymentHistory()) {

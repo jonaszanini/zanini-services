@@ -66,9 +66,6 @@ class Room extends Model
         return self::FLOOR_LABELS[$this->floor] ?? $this->floor;
     }
 
-    /**
-     * Check if room has any payment history (transactions linked to its assignments).
-     */
     public function hasPaymentHistory(): bool
     {
         return $this->assignments()

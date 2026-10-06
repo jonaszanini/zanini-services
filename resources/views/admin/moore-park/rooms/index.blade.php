@@ -7,16 +7,26 @@
     @include('admin.moore-park.partials.subnav')
 
     <div class="admin-card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 12px;">
-            <div>
-                @if ($archivedCount > 0 || $showArchived)
-                    @if ($showArchived)
-                        <a href="{{ route('admin.moore-park.rooms.index') }}" class="admin-btn admin-btn--ghost admin-btn--sm">Show Active</a>
-                    @else
-                        <a href="{{ route('admin.moore-park.rooms.index', ['archived' => '1']) }}" class="admin-btn admin-btn--ghost admin-btn--sm">Show Archived ({{ $archivedCount }})</a>
-                    @endif
-                @endif
+        <form method="GET" action="{{ route('admin.moore-park.rooms.index') }}" class="cp-filters">
+            <div class="cp-filters__fields">
+                <div class="admin-form-group" style="margin-bottom: 0;">
+                    <label for="status" class="sr-only">Status</label>
+                    <select id="status" name="status" class="admin-select">
+                        <option value="active" @selected($status === 'active')>Active rooms</option>
+                        <option value="archived" @selected($status === 'archived')>Archived rooms</option>
+                        <option value="all" @selected($status === 'all')>All rooms</option>
+                    </select>
+                </div>
             </div>
+            <div class="cp-filters__actions">
+                <button type="submit" class="admin-btn admin-btn--primary admin-btn--sm">Apply</button>
+                <a href="{{ route('admin.moore-park.rooms.index') }}" class="admin-btn admin-btn--ghost admin-btn--sm">Reset</a>
+            </div>
+        </form>
+    </div>
+
+    <div class="admin-card">
+        <div style="display:flex; justify-content:flex-end; margin-bottom: 12px;">
             <a href="{{ route('admin.moore-park.rooms.create') }}" class="admin-btn admin-btn--primary admin-btn--sm">
                 + New Room
             </a>
@@ -72,7 +82,7 @@
                                             <span class="admin-badge admin-badge--vacant">Vacant</span>
                                         @endif
                                     </td>
-                                        <td>
+                                    <td>
                                         <div class="admin-table__actions">
                                             @unless ($room->isArchived())
                                                 <a href="{{ route('admin.moore-park.assignments.create', ['room_id' => $room->id]) }}" class="admin-btn admin-btn--primary admin-btn--sm">
@@ -86,19 +96,19 @@
                                                 <form method="POST" action="{{ route('admin.moore-park.rooms.unarchive', $room) }}">
                                                     @csrf
                                                     <button type="submit" class="admin-btn admin-btn--primary admin-btn--sm">
-                                                        Restore
+                                                        Unarchive
                                                     </button>
                                                 </form>
                                             @else
                                                 @if ($room->hasPaymentHistory())
-                                                    <form method="POST" action="{{ route('admin.moore-park.rooms.archive', $room) }}" onsubmit="return confirm('Archive this room? It has payment history.');">
+                                                    <form method="POST" action="{{ route('admin.moore-park.rooms.archive', $room) }}" data-confirm="Archive this room? It has payment history.">
                                                         @csrf
                                                         <button type="submit" class="admin-btn admin-btn--ghost admin-btn--sm">
                                                             Archive
                                                         </button>
                                                     </form>
                                                 @else
-                                                    <form method="POST" action="{{ route('admin.moore-park.rooms.destroy', $room) }}" onsubmit="return confirm('Delete this room?');">
+                                                    <form method="POST" action="{{ route('admin.moore-park.rooms.destroy', $room) }}" data-confirm="Delete this room?">
                                                         @csrf
                                                         @method('DELETE')
                                                         <button type="submit" class="admin-btn admin-btn--danger admin-btn--sm">

@@ -2,6 +2,7 @@
 
 namespace App\Models\MoorePark;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -35,6 +36,21 @@ class Guest extends Model
     public function isAirbnb(): bool
     {
         return $this->source === self::SOURCE_AIRBNB;
+    }
+
+    public function isArchived(): bool
+    {
+        return $this->archived_at !== null;
+    }
+
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->whereNull('archived_at');
+    }
+
+    public function scopeArchived(Builder $query): Builder
+    {
+        return $query->whereNotNull('archived_at');
     }
 
     public function displayName(): string
@@ -79,11 +95,6 @@ class Guest extends Model
             ->exists();
     }
 
-    public function isArchived(): bool
-    {
-        return $this->archived_at !== null;
-    }
-
     public function archive(): void
     {
         $this->update(['archived_at' => now()]);
@@ -92,15 +103,5 @@ class Guest extends Model
     public function unarchive(): void
     {
         $this->update(['archived_at' => null]);
-    }
-
-    public function scopeActive($query)
-    {
-        return $query->whereNull('archived_at');
-    }
-
-    public function scopeArchived($query)
-    {
-        return $query->whereNotNull('archived_at');
     }
 }

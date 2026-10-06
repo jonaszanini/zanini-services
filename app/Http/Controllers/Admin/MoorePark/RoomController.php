@@ -22,7 +22,7 @@ class RoomController extends Controller
     {
         $this->assignments->expireCompletedStays();
 
-        $showArchived = $request->query('archived') === '1';
+        $status = (string) $request->query('status', 'active');
 
         $query = Room::query()
             ->with(['assignments' => function ($query) {
@@ -31,10 +31,10 @@ class RoomController extends Controller
             ->orderBy('floor')
             ->orderBy('name');
 
-        if ($showArchived) {
-            $query->archived();
-        } else {
+        if ($status === 'active') {
             $query->active();
+        } elseif ($status === 'archived') {
+            $query->archived();
         }
 
         $rooms = $query->get()->groupBy('floor');
@@ -43,7 +43,7 @@ class RoomController extends Controller
             'roomsByFloor' => $rooms,
             'floors' => Room::FLOORS,
             'floorLabels' => Room::FLOOR_LABELS,
-            'showArchived' => $showArchived,
+            'status' => $status,
             'archivedCount' => Room::archived()->count(),
         ]);
     }
@@ -115,7 +115,7 @@ class RoomController extends Controller
         $this->rooms->unarchive($room);
 
         return redirect()
-            ->route('admin.moore-park.rooms.index', ['archived' => '1'])
+            ->route('admin.moore-park.rooms.index', ['status' => 'archived'])
             ->with('flash_success', "Room \"{$room->name}\" was restored.");
     }
 }

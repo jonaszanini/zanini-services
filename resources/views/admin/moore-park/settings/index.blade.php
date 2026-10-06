@@ -61,7 +61,7 @@
                             <td>
                                 <div class="admin-table__actions">
                                     <a href="{{ route('admin.moore-park.etransfer-emails.edit', $email) }}" class="admin-btn admin-btn--ghost admin-btn--sm">Edit</a>
-                                    <form method="POST" action="{{ route('admin.moore-park.etransfer-emails.destroy', $email) }}" onsubmit="return confirm('Remove this eTransfer email?');">
+                                    <form method="POST" action="{{ route('admin.moore-park.etransfer-emails.destroy', $email) }}" data-confirm="Remove this eTransfer email?">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="admin-btn admin-btn--danger admin-btn--sm">Delete</button>
@@ -108,7 +108,7 @@
                             <td>
                                 <div class="admin-table__actions">
                                     <a href="{{ route('admin.moore-park.utilities.edit', $utility) }}" class="admin-btn admin-btn--ghost admin-btn--sm">Edit</a>
-                                    <form method="POST" action="{{ route('admin.moore-park.utilities.destroy', $utility) }}" onsubmit="return confirm('Remove this utility?');">
+                                    <form method="POST" action="{{ route('admin.moore-park.utilities.destroy', $utility) }}" data-confirm="Remove this utility?">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="admin-btn admin-btn--danger admin-btn--sm">Delete</button>

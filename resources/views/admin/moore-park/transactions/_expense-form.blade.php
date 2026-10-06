@@ -34,7 +34,7 @@
     <div class="admin-form-grid-2">
         <div class="admin-form-group">
             <label for="expense_status">Status</label>
-            <select id="expense_status" name="status" class="admin-select" onchange="toggleExpensePaidFields()">
+            <select id="expense_status" name="status" class="admin-select" data-toggle-expense-fields>
                 <option value="{{ \App\Models\MoorePark\Transaction::STATUS_PAID }}" @selected(old('status', 'paid') === 'paid')>Already paid</option>
                 <option value="{{ \App\Models\MoorePark\Transaction::STATUS_PENDING }}" @selected(old('status') === 'pending')>Pending</option>
             </select>
@@ -66,20 +66,6 @@
         @enderror
     </div>
 
-    <script>
-    function toggleExpensePaidFields() {
-        var status = document.getElementById('expense_status').value;
-        var paidDateGroup = document.getElementById('expense_paid_date_group');
-        var paymentMethodGroup = document.getElementById('expense_payment_method_group');
-        if (status === 'paid') {
-            paidDateGroup.style.display = '';
-            paymentMethodGroup.style.display = '';
-        } else {
-            paidDateGroup.style.display = 'none';
-            paymentMethodGroup.style.display = 'none';
-        }
-    }
-    </script>
 
     <div class="admin-form-group">
         <label for="expense_paid_by">Paid by (out of pocket)</label>
@@ -94,7 +80,7 @@
 
     <div class="admin-form-group">
         <label>
-            <input type="checkbox" name="is_owner_cost" value="1" id="expense_is_owner_cost" @checked(old('is_owner_cost')) onchange="toggleOwnerCostFields()">
+            <input type="checkbox" name="is_owner_cost" value="1" id="expense_is_owner_cost" @checked(old('is_owner_cost')) data-toggle-owner-cost>
             This is an owner cost (e.g. AC repair, major appliance)
         </label>
         <div class="admin-form-help">Owner costs are tracked separately and excluded from the partnership expense pool.</div>
@@ -110,14 +96,6 @@
         ])
         <div class="admin-form-help">Amount the owner has already contributed toward this cost.</div>
     </div>
-
-    <script>
-    function toggleOwnerCostFields() {
-        var isOwnerCost = document.getElementById('expense_is_owner_cost').checked;
-        var ownerContributionGroup = document.getElementById('expense_owner_contribution_group');
-        ownerContributionGroup.style.display = isOwnerCost ? '' : 'none';
-    }
-    </script>
 
     <div class="admin-form-group">
         <label for="expense_notes">Notes</label>

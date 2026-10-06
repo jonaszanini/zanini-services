@@ -50,13 +50,20 @@ class MonthlyInitializationService
         $created = 0;
 
         Utility::where('is_active', true)->each(function (Utility $utility) use ($monthStart, &$created) {
-            $transaction = Transaction::firstOrCreate(
+            $exists = Transaction::where('type', Transaction::TYPE_UTILITY_EXPENSE)
+                ->where('utility_id', $utility->id)
+                ->whereDate('month', $monthStart)
+                ->exists();
+
+            if ($exists) {
+                return;
+            }
+
+            Transaction::create(
                 [
                     'type' => Transaction::TYPE_UTILITY_EXPENSE,
                     'utility_id' => $utility->id,
-                    'month' => $monthStart->toDateString(),
-                ],
-                [
+                    'month' => $monthStart,
                     'amount' => $utility->monthlyChargeAmount(),
                     'expected_amount' => $utility->monthlyChargeAmount(),
                     'status' => Transaction::STATUS_PENDING,
@@ -67,9 +74,7 @@ class MonthlyInitializationService
                 ]
             );
 
-            if ($transaction->wasRecentlyCreated) {
-                $created++;
-            }
+            $created++;
         });
 
         return $created;
@@ -245,6 +250,28 @@ class MonthlyInitializationService
                     ->whereDate('month', $monthStart->toDateString());
             })
             ->exists();
+    }
+
+    /**
+     * Sync any missing recurring utilities for an already-initialized month.
+     *
+     * This is idempotent: it only adds utilities that are active but not yet
+     * billed for the given month. Use when a new utility (e.g. Bell) was added
+     * after a month was already initialized.
+     */
+    public function syncMissingUtilitiesForMonth(Carbon $month): int
+    {
+        $monthStart = $month->copy()->startOfMonth();
+
+        return $this->initializeUtilities($monthStart);
+    }
+
+    /**
+     * Check if there are missing utilities for a month that could be synced.
+     */
+    public function hasMissingUtilitiesForMonth(Carbon $month): bool
+    {
+        return $this->hasPendingUtilityWork($month->copy()->startOfMonth());
     }
 
     protected function hasPendingRentWork(Carbon $monthStart, Carbon $monthEnd): bool

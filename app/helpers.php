@@ -19,3 +19,14 @@ if (! function_exists('asset_v')) {
         return asset($path).'?v='.$version;
     }
 }
+
+if (! function_exists('csp_nonce')) {
+    /**
+     * Get the Content-Security-Policy nonce for inline scripts.
+     * The nonce is generated per-request by the SecurityHeaders middleware.
+     */
+    function csp_nonce(): string
+    {
+        return app()->bound('csp-nonce') ? app('csp-nonce') : '';
+    }
+}

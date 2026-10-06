@@ -69,6 +69,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth'])->group(function () 
 
         Route::get('/transactions', [MoorePark_TransactionController::class, 'index'])->name('transactions.index');
         Route::post('/transactions/initialize-month', [MoorePark_TransactionController::class, 'initializeMonth'])->name('transactions.initialize-month');
+        Route::post('/transactions/sync-utilities', [MoorePark_TransactionController::class, 'syncUtilities'])->name('transactions.sync-utilities');
         Route::post('/transactions/{transaction}/mark-paid', [MoorePark_TransactionController::class, 'markPaid'])->name('transactions.mark-paid');
         Route::post('/transactions/{transaction}/revert-paid', [MoorePark_TransactionController::class, 'revertPaid'])->name('transactions.revert-paid');
         Route::get('/transactions/expenses/create', [MoorePark_TransactionController::class, 'createExpense'])->name('transactions.expenses.create');

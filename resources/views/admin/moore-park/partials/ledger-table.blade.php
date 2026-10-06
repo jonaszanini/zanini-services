@@ -214,7 +214,7 @@
                                 <form
                                     method="POST"
                                     action="{{ route('admin.moore-park.transactions.revert-paid', $transaction) }}"
-                                    onsubmit="return confirm('Revert this rent payment back to pending?');"
+                                    data-confirm="Revert this rent payment back to pending?"
                                 >
                                     @csrf
                                     <button type="submit" class="mp-ledger-mark-paid">Revert</button>
@@ -228,7 +228,7 @@
                                     <form
                                         method="POST"
                                         action="{{ route('admin.moore-park.transactions.utilities.revert', $transaction) }}"
-                                        onsubmit="return confirm('Revert this utility payment back to pending?');"
+                                        data-confirm="Revert this utility payment back to pending?"
                                         style="display: inline;"
                                     >
                                         @csrf
@@ -241,7 +241,7 @@
                                     <form
                                         method="POST"
                                         action="{{ route('admin.moore-park.transactions.destroy', $transaction) }}"
-                                        onsubmit="return confirm('Delete this expense? This cannot be undone.');"
+                                        data-confirm="Delete this expense? This cannot be undone."
                                         style="display: inline;"
                                     >
                                         @csrf
@@ -255,7 +255,7 @@
                                     <form
                                         method="POST"
                                         action="{{ route('admin.moore-park.transactions.destroy', $transaction) }}"
-                                        onsubmit="return confirm('Delete this refund? This cannot be undone.');"
+                                        data-confirm="Delete this refund? This cannot be undone."
                                         style="display: inline;"
                                     >
                                         @csrf
@@ -269,7 +269,7 @@
                                     <form
                                         method="POST"
                                         action="{{ route('admin.moore-park.transactions.destroy', $transaction) }}"
-                                        onsubmit="return confirm('Delete this distribution? This cannot be undone.');"
+                                        data-confirm="Delete this distribution? This cannot be undone."
                                         style="display: inline;"
                                     >
                                         @csrf

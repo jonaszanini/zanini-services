@@ -49,7 +49,7 @@
     <div class="admin-form-grid-2">
         <div class="admin-form-group">
             <label for="edit_expense_status">Status</label>
-            <select id="edit_expense_status" name="status" class="admin-select" onchange="toggleEditExpensePaidFields()">
+            <select id="edit_expense_status" name="status" class="admin-select" data-toggle-expense-fields>
                 <option value="{{ \App\Models\MoorePark\Transaction::STATUS_PAID }}" @selected(old('status', $transaction->status) === 'paid')>Already paid</option>
                 <option value="{{ \App\Models\MoorePark\Transaction::STATUS_PENDING }}" @selected(old('status', $transaction->status) === 'pending')>Pending</option>
             </select>
@@ -94,7 +94,7 @@
 
     <div class="admin-form-group">
         <label>
-            <input type="checkbox" name="is_owner_cost" value="1" id="edit_expense_is_owner_cost" @checked(old('is_owner_cost', $transaction->is_owner_cost)) onchange="toggleEditOwnerCostFields()">
+            <input type="checkbox" name="is_owner_cost" value="1" id="edit_expense_is_owner_cost" @checked(old('is_owner_cost', $transaction->is_owner_cost)) data-toggle-owner-cost>
             This is an owner cost (e.g. AC repair, major appliance)
         </label>
         <div class="admin-form-help">Owner costs are tracked separately and excluded from the partnership expense pool.</div>
@@ -121,23 +121,4 @@
         <button type="button" class="admin-btn admin-btn--ghost" data-modal-close>Cancel</button>
     </div>
 
-    <script>
-    function toggleEditExpensePaidFields() {
-        var status = document.getElementById('edit_expense_status').value;
-        var paidDateGroup = document.getElementById('edit_expense_paid_date_group');
-        var paymentMethodGroup = document.getElementById('edit_expense_payment_method_group');
-        if (status === 'paid') {
-            paidDateGroup.style.display = '';
-            paymentMethodGroup.style.display = '';
-        } else {
-            paidDateGroup.style.display = 'none';
-            paymentMethodGroup.style.display = 'none';
-        }
-    }
-    function toggleEditOwnerCostFields() {
-        var isOwnerCost = document.getElementById('edit_expense_is_owner_cost').checked;
-        var ownerContributionGroup = document.getElementById('edit_expense_owner_contribution_group');
-        ownerContributionGroup.style.display = isOwnerCost ? '' : 'none';
-    }
-    </script>
 </form>

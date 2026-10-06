@@ -45,7 +45,7 @@
 
 @once
 @push('scripts')
-<script>
+<script nonce="{{ csp_nonce() }}">
 (function () {
     var checkbox = document.querySelector('[data-variable-amount]');
     var group = document.querySelector('[data-fixed-amount-group]');

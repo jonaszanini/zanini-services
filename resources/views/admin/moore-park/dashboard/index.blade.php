@@ -24,6 +24,16 @@
             <div class="admin-month-nav__init">
                 @include('admin.moore-park.partials.initialize-month-button', ['month' => $month, 'redirect' => 'dashboard'])
             </div>
+        @elseif ($canSyncUtilities)
+            <div class="admin-month-nav__init">
+                <form method="POST" action="{{ route('admin.moore-park.transactions.sync-utilities') }}" class="mp-initialize-month">
+                    @csrf
+                    <input type="hidden" name="month" value="{{ $month->format('Y-m-d') }}">
+                    <button type="submit" class="admin-btn admin-btn--sm" title="Add any new recurring utilities that were created after this month was initialized">
+                        Sync Recurring Bills
+                    </button>
+                </form>
+            </div>
         @endif
     </div>
 
@@ -102,12 +112,14 @@
             @endforeach
         </div>
 
-        @if (($figures['owner_costs']['total'] ?? 0) > 0)
-            <div class="admin-card">
-                <div class="admin-card__title">Owner Costs</div>
-                <div class="admin-form-help">Expenses to be covered by the property owner (not part of partnership split).</div>
-
-                <table style="width: 100%; margin-top: 12px; font-size: 14px;">
+        {{-- Owner Costs Section (always shown) --}}
+        <div class="admin-card">
+            <div class="admin-section-header">
+                <h3 class="admin-section-header__title">Owner Costs</h3>
+            </div>
+            @if (($figures['owner_costs']['total'] ?? 0) > 0)
+                <div class="admin-form-help" style="margin-bottom: 12px;">Expenses to be covered by the property owner (not part of partnership split).</div>
+                <table style="width: 100%; font-size: 14px;">
                     <tr>
                         <td style="color: var(--admin-muted); padding: 4px 0;">Total owner costs</td>
                         <td style="text-align: right; padding: 4px 0;">{{ $fmt($figures['owner_costs']['total']) }}</td>
@@ -129,11 +141,21 @@
                         @endif
                     @endforeach
                 </table>
-            </div>
-        @endif
+            @else
+                <div class="admin-empty-state">
+                    <div class="admin-empty-state__title">No owner costs this month</div>
+                    Expenses paid out-of-pocket by {{ \App\Models\MoorePark\Transaction::partnerLabel(\App\Models\MoorePark\Transaction::PARTNER_LANDLORD) }} for {{ $month->format('F Y') }} will appear here.
+                </div>
+            @endif
+        </div>
     </div>
 
-    @if ($shortStays->isNotEmpty())
+    {{-- Short Stays Section (always shown) --}}
+    <div class="admin-card">
+        <div class="admin-section-header">
+            <h3 class="admin-section-header__title">Short-Term Stays</h3>
+        </div>
+        @if ($shortStays->isNotEmpty())
         <div class="admin-card">
             <div class="admin-card__title">Short-Term Stays</div>
             <div class="admin-table-scroll">
@@ -187,7 +209,7 @@
                                                 </form>
                                             </details>
                                         @endunless
-                                        <form method="POST" action="{{ route('admin.moore-park.short-stays.destroy', $stay) }}" onsubmit="return confirm('Delete this short stay?');" style="display: inline;">
+                                        <form method="POST" action="{{ route('admin.moore-park.short-stays.destroy', $stay) }}" data-confirm="Delete this short stay?" style="display: inline;">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="mp-ledger-mark-paid mp-ledger-mark-paid--danger">Delete</button>
@@ -199,8 +221,13 @@
                     </tbody>
                 </table>
             </div>
-        </div>
-    @endif
+        @else
+            <div class="admin-empty-state">
+                <div class="admin-empty-state__title">No short stays this month</div>
+                Short-term rentals and Airbnb bookings for {{ $month->format('F Y') }} will appear here.
+            </div>
+        @endif
+    </div>
 
     <div class="admin-fab-group">
         <button type="button" class="admin-fab admin-fab--secondary" data-modal-open="short-stay-modal">+ Short Stay</button>

@@ -27,4 +27,11 @@ class RoomFactory extends Factory
             'is_active' => true,
         ];
     }
+
+    public function archived(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'is_active' => false,
+        ]);
+    }
 }

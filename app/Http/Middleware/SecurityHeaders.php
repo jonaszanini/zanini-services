@@ -12,11 +12,22 @@ use Illuminate\Http\Response;
  * These headers protect against common attacks (clickjacking, MIME sniffing,
  * XSS, etc.) and enforce HTTPS in production. The CSP is intentionally
  * restrictive since the admin UI uses only local assets (no CDN scripts).
+ *
+ * CSP nonces allow specific inline scripts (like the theme bootstrap) to
+ * execute while blocking unauthorized inline scripts. The nonce is generated
+ * once per request and available via app('csp-nonce') or the csp_nonce() helper.
  */
 class SecurityHeaders
 {
     public function handle(Request $request, Closure $next)
     {
+        if (app()->bound('csp-nonce')) {
+            $nonce = app('csp-nonce');
+        } else {
+            $nonce = base64_encode(random_bytes(16));
+            app()->instance('csp-nonce', $nonce);
+        }
+
         /** @var Response $response */
         $response = $next($request);
 
@@ -31,7 +42,7 @@ class SecurityHeaders
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
         $response->headers->set('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
 
-        $csp = $this->buildContentSecurityPolicy();
+        $csp = $this->buildContentSecurityPolicy($nonce);
         $response->headers->set('Content-Security-Policy', $csp);
 
         $response->headers->remove('X-Powered-By');
@@ -39,14 +50,15 @@ class SecurityHeaders
         return $response;
     }
 
-    protected function buildContentSecurityPolicy(): string
+    protected function buildContentSecurityPolicy(string $nonce): string
     {
         return implode('; ', [
             "default-src 'self'",
-            "script-src 'self'",
+            "script-src 'self' 'nonce-{$nonce}'",
             "style-src 'self' 'unsafe-inline'",
-            "img-src 'self' data:",
+            "img-src 'self' data: blob:",
             "font-src 'self'",
+            "connect-src 'self'",
             "form-action 'self'",
             "frame-ancestors 'none'",
             "base-uri 'self'",
