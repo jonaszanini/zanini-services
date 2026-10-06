@@ -5,7 +5,7 @@
 
 @section('content')
     <div class="admin-card admin-card--narrow">
-        <form method="POST" action="{{ route('admin.moore-park.assignments.store') }}" id="assignment-form">
+        <form method="POST" action="{{ route('admin.moore-park.assignments.store') }}" id="assignment-form" data-usd-cad-rate="{{ $usdCadRate }}">
             @csrf
 
             <div class="admin-form-grid-2">
@@ -29,13 +29,14 @@
 
                 <div class="admin-form-group">
                     <label for="guest_id">Guest</label>
-                    <select id="guest_id" name="guest_id" class="admin-select @error('guest_id') admin-input--error @enderror">
+                    <select id="guest_id" name="guest_id" class="admin-select @error('guest_id') admin-input--error @enderror" data-guest-select>
                         <option value="">Select a guest&hellip;</option>
+                        <option value="{{ \App\Models\MoorePark\Guest::AIRBNB_SELECT_VALUE }}" @selected(old('guest_id') === \App\Models\MoorePark\Guest::AIRBNB_SELECT_VALUE)>Airbnb</option>
                         @foreach ($guests as $guest)
-                            <option value="{{ $guest->id }}" @selected(old('guest_id') == $guest->id)>{{ $guest->name }}</option>
+                            <option value="{{ $guest->id }}" @selected((string) old('guest_id') === (string) $guest->id)>{{ $guest->displayName() }}</option>
                         @endforeach
                     </select>
-                    <div class="admin-form-help">
+                    <div class="admin-form-help" data-regular-guest-help>
                         Guest not listed? <a href="{{ route('admin.moore-park.guests.create') }}">Add a new guest</a> first.
                         Rooms can have more than one guest (roommates).
                     </div>
@@ -43,6 +44,24 @@
                         <div class="admin-form-error">{{ $message }}</div>
                     @enderror
                 </div>
+            </div>
+
+            <div class="admin-form-group" data-airbnb-name-group @if (old('guest_id') !== \App\Models\MoorePark\Guest::AIRBNB_SELECT_VALUE) hidden @endif>
+                <label for="airbnb_guest_name">Airbnb guest name</label>
+                <input
+                    id="airbnb_guest_name"
+                    name="airbnb_guest_name"
+                    type="text"
+                    class="admin-input @error('airbnb_guest_name') admin-input--error @enderror"
+                    value="{{ old('airbnb_guest_name') }}"
+                    maxlength="190"
+                    autocomplete="name"
+                    data-airbnb-guest-name
+                >
+                <div class="admin-form-help">Airbnb stays always keep this option in the list. Enter the traveler’s name for this booking.</div>
+                @error('airbnb_guest_name')
+                    <div class="admin-form-error">{{ $message }}</div>
+                @enderror
             </div>
 
             <div class="admin-form-grid-2">
@@ -71,8 +90,22 @@
                 </label>
             </div>
 
+            <div class="admin-form-group" data-amount-currency-group @if (old('guest_id') !== \App\Models\MoorePark\Guest::AIRBNB_SELECT_VALUE) hidden @endif>
+                <div class="admin-card__title" style="margin-top: 8px;">Amount currency</div>
+                <p class="admin-form-help">Airbnb payouts are often in USD. USD is converted to CAD using today’s rate ({{ number_format($usdCadRate, 4) }}).</p>
+                <label class="admin-checkbox">
+                    <input type="radio" name="amount_currency" value="CAD" data-amount-currency @checked(old('amount_currency', 'CAD') === 'CAD')>
+                    CAD
+                </label>
+                <label class="admin-checkbox">
+                    <input type="radio" name="amount_currency" value="USD" data-amount-currency @checked(old('amount_currency') === 'USD')>
+                    USD (convert to CAD)
+                </label>
+                <div class="admin-form-help" data-usd-conversion-preview></div>
+            </div>
+
             <div class="admin-form-group" data-monthly-rent-group>
-                <label for="monthly_rent">Monthly rent for this guest (CAD)</label>
+                <label for="monthly_rent">Monthly rent for this guest (<span data-currency-label>CAD</span>)</label>
                 @include('admin.partials.currency-input', [
                     'name' => 'monthly_rent',
                     'id' => 'monthly_rent',
@@ -128,7 +161,7 @@
                 </div>
 
                 <div class="admin-form-group" data-daily-rent-group hidden>
-                    <label for="daily_rent">Daily rate (CAD)</label>
+                    <label for="daily_rent">Daily rate (<span data-currency-label>CAD</span>)</label>
                     @include('admin.partials.currency-input', [
                         'name' => 'daily_rent',
                         'id' => 'daily_rent',
@@ -143,7 +176,7 @@
                 </div>
 
                 <div class="admin-form-group" data-period-rent-group hidden>
-                    <label for="period_rent">Total rent for the whole stay (CAD)</label>
+                    <label for="period_rent">Total rent for the whole stay (<span data-currency-label>CAD</span>)</label>
                     @include('admin.partials.currency-input', [
                         'name' => 'period_rent',
                         'id' => 'period_rent',
@@ -166,7 +199,7 @@
             </div>
 
             <div class="admin-form-group">
-                <label for="deposit_amount">Last-month deposit amount (CAD)</label>
+                <label for="deposit_amount">Last-month deposit amount (<span data-currency-label>CAD</span>)</label>
                 @include('admin.partials.currency-input', [
                     'name' => 'deposit_amount',
                     'id' => 'deposit_amount',

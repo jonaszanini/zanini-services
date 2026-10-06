@@ -578,7 +578,8 @@ p {
   color: var(--admin-text);
 }
 
-.admin-checkbox input[type="checkbox"] {
+.admin-checkbox input[type="checkbox"],
+.admin-checkbox input[type="radio"] {
   width: 18px;
   height: 18px;
   accent-color: var(--admin-primary);

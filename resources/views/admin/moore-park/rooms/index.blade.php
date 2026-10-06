@@ -53,7 +53,7 @@
                                             </span>
                                             @foreach ($activeAssignments as $assignment)
                                                 <div class="admin-form-help">
-                                                    {{ $assignment->guest->name }}
+                                                    {{ $assignment->guest->displayName() }}
                                                     &middot; {{ $assignment->rentLabel() }}
                                                     &middot;
                                                     <a href="{{ route('admin.moore-park.assignments.edit', $assignment) }}">Manage</a>

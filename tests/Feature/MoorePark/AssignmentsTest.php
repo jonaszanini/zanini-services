@@ -152,7 +152,8 @@ class AssignmentsTest extends IntegrationTestCase
         $this->actingAsAdmin()
             ->get(route('admin.moore-park.assignments.create', ['room_id' => $room->id]))
             ->assertOk()
-            ->assertSee('Daily rate (nights × rate)');
+            ->assertSee('Daily rate (nights × rate)')
+            ->assertSee('Airbnb');
 
         $this->actingAsAdmin()->post(route('admin.moore-park.assignments.store'), [
             'room_id' => $room->id,
@@ -340,5 +341,105 @@ class AssignmentsTest extends IntegrationTestCase
             ->assertSee('Ankit Current Stay');
 
         Carbon::setTestNow();
+    }
+
+    public function test_airbnb_is_always_listed_and_creates_a_named_guest(): void
+    {
+        $room = Room::factory()->create(['rent_amount' => 900]);
+
+        $this->actingAsAdmin()
+            ->get(route('admin.moore-park.assignments.create', ['room_id' => $room->id]))
+            ->assertOk()
+            ->assertSee('Airbnb')
+            ->assertSee('Airbnb guest name')
+            ->assertSee('USD (convert to CAD)');
+
+        $this->actingAsAdmin()->post(route('admin.moore-park.assignments.store'), [
+            'room_id' => $room->id,
+            'guest_id' => Guest::AIRBNB_SELECT_VALUE,
+            'airbnb_guest_name' => 'Priya Traveler',
+            'amount_currency' => 'CAD',
+            'start_date' => now()->toDateString(),
+            'end_date' => now()->addDays(4)->toDateString(),
+            'is_long_term' => '0',
+            'rent_pricing_mode' => Assignment::PRICING_DAILY,
+            'daily_rent' => 80,
+        ])->assertRedirect(route('admin.moore-park.rooms.index'));
+
+        $this->assertDatabaseHas('MoorePark_Guests', [
+            'name' => 'Priya Traveler',
+            'source' => Guest::SOURCE_AIRBNB,
+        ]);
+
+        $guest = Guest::where('name', 'Priya Traveler')->first();
+        $this->assertNotNull($guest);
+        $this->assertSame('Airbnb · Priya Traveler', $guest->displayName());
+
+        $this->assertDatabaseHas('MoorePark_Assignments', [
+            'room_id' => $room->id,
+            'guest_id' => $guest->id,
+            'rent_pricing_mode' => Assignment::PRICING_DAILY,
+            'daily_rent' => 80,
+        ]);
+    }
+
+    public function test_airbnb_usd_amount_is_converted_to_cad(): void
+    {
+        $room = Room::factory()->create(['rent_amount' => 900]);
+
+        $this->actingAsAdmin()->post(route('admin.moore-park.assignments.store'), [
+            'room_id' => $room->id,
+            'guest_id' => Guest::AIRBNB_SELECT_VALUE,
+            'airbnb_guest_name' => 'USD Guest',
+            'amount_currency' => 'USD',
+            'start_date' => now()->toDateString(),
+            'end_date' => now()->addDays(3)->toDateString(),
+            'is_long_term' => '0',
+            'rent_pricing_mode' => Assignment::PRICING_WHOLE_PERIOD,
+            'period_rent' => 200,
+        ])->assertRedirect(route('admin.moore-park.rooms.index'));
+
+        $this->assertDatabaseHas('MoorePark_Assignments', [
+            'rent_pricing_mode' => Assignment::PRICING_WHOLE_PERIOD,
+            'period_rent' => 276,
+        ]);
+    }
+
+    public function test_airbnb_assignment_requires_a_guest_name(): void
+    {
+        $room = Room::factory()->create();
+
+        $this->actingAsAdmin()->post(route('admin.moore-park.assignments.store'), [
+            'room_id' => $room->id,
+            'guest_id' => Guest::AIRBNB_SELECT_VALUE,
+            'start_date' => now()->toDateString(),
+            'end_date' => now()->addDays(2)->toDateString(),
+            'is_long_term' => '0',
+            'rent_pricing_mode' => Assignment::PRICING_DAILY,
+            'daily_rent' => 50,
+        ])->assertSessionHasErrors('airbnb_guest_name');
+    }
+
+    public function test_airbnb_stays_in_the_guest_list_even_when_an_airbnb_guest_occupies_a_room(): void
+    {
+        $room = Room::factory()->create();
+        $guest = Guest::factory()->create([
+            'name' => 'Booked Traveler',
+            'source' => Guest::SOURCE_AIRBNB,
+        ]);
+        Assignment::factory()->create([
+            'room_id' => $room->id,
+            'guest_id' => $guest->id,
+            'start_date' => now()->subDay()->toDateString(),
+            'end_date' => null,
+            'is_long_term' => true,
+            'status' => Assignment::STATUS_ACTIVE,
+        ]);
+
+        $this->actingAsAdmin()
+            ->get(route('admin.moore-park.assignments.create'))
+            ->assertOk()
+            ->assertSee('value="airbnb"', false)
+            ->assertDontSee('Booked Traveler');
     }
 }

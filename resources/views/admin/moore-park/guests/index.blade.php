@@ -52,7 +52,7 @@
                                     <span class="admin-form-help">None</span>
                                 @endif
                             </td>
-                            <td>{{ $guest->name }}</td>
+                            <td>{{ $guest->displayName() }}</td>
                             <td>
                                 @if ($guest->email)<div>{{ $guest->email }}</div>@endif
                                 @if ($guest->phone)<div class="admin-form-help">{{ $guest->phone }}</div>@endif

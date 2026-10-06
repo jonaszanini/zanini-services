@@ -67,7 +67,7 @@
                         <td>{{ $typeLabels[$transaction->type] ?? $transaction->type }}</td>
                         <td>
                             @if ($transaction->assignment)
-                                {{ $transaction->assignment->guest->name }} &middot; {{ $transaction->assignment->room->name }}
+                                {{ $transaction->assignment->guest->displayName() }} &middot; {{ $transaction->assignment->room->name }}
                             @elseif ($transaction->utility)
                                 {{ $transaction->utility->name }}
                             @elseif ($transaction->guest)

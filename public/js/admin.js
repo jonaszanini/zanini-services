@@ -302,6 +302,15 @@
     var longTermHelp = form.querySelector("[data-long-term-rent-help]");
     var shortTermHelp = form.querySelector("[data-short-term-rent-help]");
     var dailyPreview = form.querySelector("[data-daily-rent-preview]");
+    var guestSelect = form.querySelector("[data-guest-select]");
+    var airbnbNameGroup = form.querySelector("[data-airbnb-name-group]");
+    var airbnbNameInput = form.querySelector("[data-airbnb-guest-name]");
+    var regularGuestHelp = form.querySelector("[data-regular-guest-help]");
+    var currencyGroup = form.querySelector("[data-amount-currency-group]");
+    var currencyRadios = form.querySelectorAll("[data-amount-currency]");
+    var currencyLabels = form.querySelectorAll("[data-currency-label]");
+    var usdPreview = form.querySelector("[data-usd-conversion-preview]");
+    var usdCadRate = parseFloat(form.getAttribute("data-usd-cad-rate") || "1.38") || 1.38;
 
     function startDateValue() {
       if (startDateInput && startDateInput.value) {
@@ -345,6 +354,87 @@
       return checked ? checked.value : "monthly";
     }
 
+    function isAirbnb() {
+      return !!(guestSelect && guestSelect.value === "airbnb");
+    }
+
+    function selectedCurrency() {
+      if (!isAirbnb()) {
+        return "CAD";
+      }
+
+      var checked = form.querySelector("[data-amount-currency]:checked");
+
+      return checked ? checked.value : "CAD";
+    }
+
+    function amountValue(input) {
+      if (!input) {
+        return 0;
+      }
+
+      if (window.AdminCurrency) {
+        return parseFloat(window.AdminCurrency.getValue(input) || "0");
+      }
+
+      return parseFloat(input.value || "0");
+    }
+
+    function toCad(amount) {
+      if (selectedCurrency() !== "USD" || !amount) {
+        return amount;
+      }
+
+      return Math.round(amount * usdCadRate * 100) / 100;
+    }
+
+    function quotedAmount() {
+      var mode = selectedPricingMode();
+
+      if (mode === "daily") {
+        return amountValue(dailyInput);
+      }
+
+      if (mode === "whole_period") {
+        return amountValue(periodInput);
+      }
+
+      return amountValue(monthlyInput);
+    }
+
+    function updateCurrencyUi() {
+      var currency = selectedCurrency();
+
+      currencyLabels.forEach(function (el) {
+        el.textContent = currency;
+      });
+
+      if (!usdPreview) {
+        return;
+      }
+
+      if (!isAirbnb() || currency !== "USD") {
+        usdPreview.textContent = "";
+        return;
+      }
+
+      var quoted = quotedAmount();
+
+      if (!quoted) {
+        usdPreview.textContent = "USD is converted to CAD at " + usdCadRate.toFixed(4) + ".";
+        return;
+      }
+
+      usdPreview.textContent =
+        "USD $" +
+        quoted.toFixed(2) +
+        " → CAD $" +
+        toCad(quoted).toFixed(2) +
+        " (rate " +
+        usdCadRate.toFixed(4) +
+        ")";
+    }
+
     function setRequired(input, on) {
       if (!input) {
         return;
@@ -363,28 +453,59 @@
       }
 
       var nights = nightsBetween(startDateValue(), endDateInput ? endDateInput.value : "");
-      var rate = 0;
-
-      if (window.AdminCurrency && dailyInput) {
-        rate = parseFloat(window.AdminCurrency.getValue(dailyInput) || "0");
-      } else if (dailyInput) {
-        rate = parseFloat(dailyInput.value || "0");
-      }
+      var rate = amountValue(dailyInput);
 
       if (!nights || !rate) {
         dailyPreview.textContent = "";
         return;
       }
 
+      var currency = selectedCurrency();
       var total = Math.round(nights * rate * 100) / 100;
-      dailyPreview.textContent =
+      var text =
         nights +
         " " +
         (nights === 1 ? "night" : "nights") +
         " × $" +
         rate.toFixed(2) +
+        " " +
+        currency +
         " = $" +
-        total.toFixed(2);
+        total.toFixed(2) +
+        " " +
+        currency;
+
+      if (currency === "USD") {
+        text += " → CAD $" + toCad(total).toFixed(2);
+      }
+
+      dailyPreview.textContent = text;
+    }
+
+    function refreshAirbnb() {
+      var airbnb = isAirbnb();
+
+      if (airbnbNameGroup) {
+        airbnbNameGroup.hidden = !airbnb;
+      }
+
+      if (regularGuestHelp) {
+        regularGuestHelp.hidden = airbnb;
+      }
+
+      if (currencyGroup) {
+        currencyGroup.hidden = !airbnb;
+      }
+
+      currencyRadios.forEach(function (el) {
+        el.disabled = !airbnb;
+        if (!airbnb && el.value === "CAD") {
+          el.checked = true;
+        }
+      });
+
+      setRequired(airbnbNameInput, airbnb);
+      updateCurrencyUi();
     }
 
     function refresh() {
@@ -411,6 +532,7 @@
         setRequired(periodInput, false);
         setRequired(dailyInput, false);
         syncMonthlyDefault();
+        refreshAirbnb();
         return;
       }
 
@@ -435,6 +557,34 @@
       setRequired(periodInput, mode === "whole_period");
       setRequired(dailyInput, mode === "daily");
       updateDailyPreview();
+      refreshAirbnb();
+    }
+
+    if (guestSelect) {
+      guestSelect.addEventListener("change", function () {
+        if (isAirbnb() && longTerm && longTerm.checked) {
+          longTerm.checked = false;
+        }
+
+        refresh();
+      });
+    }
+
+    currencyRadios.forEach(function (el) {
+      el.addEventListener("change", function () {
+        updateDailyPreview();
+        updateCurrencyUi();
+      });
+    });
+
+    if (monthlyInput) {
+      monthlyInput.addEventListener("input", updateCurrencyUi);
+      monthlyInput.addEventListener("blur", updateCurrencyUi);
+    }
+
+    if (periodInput) {
+      periodInput.addEventListener("input", updateCurrencyUi);
+      periodInput.addEventListener("blur", updateCurrencyUi);
     }
 
     if (longTerm) {
@@ -468,8 +618,14 @@
     }
 
     if (dailyInput) {
-      dailyInput.addEventListener("input", updateDailyPreview);
-      dailyInput.addEventListener("blur", updateDailyPreview);
+      dailyInput.addEventListener("input", function () {
+        updateDailyPreview();
+        updateCurrencyUi();
+      });
+      dailyInput.addEventListener("blur", function () {
+        updateDailyPreview();
+        updateCurrencyUi();
+      });
     }
 
     refresh();

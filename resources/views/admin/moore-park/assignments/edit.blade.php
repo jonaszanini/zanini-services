@@ -5,7 +5,7 @@
 
 @section('content')
     <div class="admin-card admin-card--narrow">
-        <div class="admin-card__title">{{ $assignment->guest->name }} &middot; {{ $assignment->room->name }}</div>
+        <div class="admin-card__title">{{ $assignment->guest->displayName() }} &middot; {{ $assignment->room->name }}</div>
         <p class="admin-form-help">
             Moved in {{ $assignment->start_date->format('M j, Y') }}
             &middot; {{ $assignment->rentLabel() }}

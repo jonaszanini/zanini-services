@@ -15,7 +15,7 @@
         <select id="refund_guest_id" name="guest_id" class="admin-select @error('guest_id') admin-input--error @enderror">
             <option value="">Select a guest&hellip;</option>
             @foreach ($guests as $guest)
-                <option value="{{ $guest->id }}" @selected(old('guest_id') == $guest->id)>{{ $guest->name }}</option>
+                <option value="{{ $guest->id }}" @selected(old('guest_id') == $guest->id)>{{ $guest->displayName() }}</option>
             @endforeach
         </select>
         @error('guest_id')

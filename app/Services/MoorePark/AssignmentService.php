@@ -4,6 +4,7 @@ namespace App\Services\MoorePark;
 
 use App\Models\MoorePark\Assignment;
 use App\Models\MoorePark\Deposit;
+use App\Models\MoorePark\Guest;
 use App\Models\MoorePark\Room;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -11,7 +12,8 @@ use Illuminate\Validation\Rule;
 class AssignmentService
 {
     public function __construct(
-        protected MonthlyInitializationService $monthlyInitialization
+        protected MonthlyInitializationService $monthlyInitialization,
+        protected ExchangeRateService $exchangeRates
     ) {
     }
 
@@ -19,7 +21,33 @@ class AssignmentService
     {
         return [
             'room_id' => ['required', 'exists:MoorePark_Rooms,id'],
-            'guest_id' => ['required', 'exists:MoorePark_Guests,id'],
+            'guest_id' => [
+                'required',
+                function ($attribute, $value, $fail) {
+                    if ((string) $value === Guest::AIRBNB_SELECT_VALUE) {
+                        return;
+                    }
+
+                    if (! Guest::where('id', $value)->exists()) {
+                        $fail('Please select a guest.');
+                    }
+                },
+            ],
+            'airbnb_guest_name' => [
+                'exclude_unless:guest_id,'.Guest::AIRBNB_SELECT_VALUE,
+                'nullable',
+                'string',
+                'max:190',
+                Rule::requiredIf(function () {
+                    return (string) request('guest_id') === Guest::AIRBNB_SELECT_VALUE;
+                }),
+            ],
+            'amount_currency' => [
+                'exclude_unless:guest_id,'.Guest::AIRBNB_SELECT_VALUE,
+                'nullable',
+                'string',
+                Rule::in(['CAD', 'USD']),
+            ],
             'start_date' => ['required', 'date'],
             'is_long_term' => ['nullable', 'boolean'],
             'end_date' => [
@@ -108,13 +136,16 @@ class AssignmentService
     public static function updateValidationRules(): array
     {
         $rules = self::creationValidationRules();
-        unset($rules['room_id'], $rules['guest_id'], $rules['start_date']);
+        unset($rules['room_id'], $rules['guest_id'], $rules['start_date'], $rules['airbnb_guest_name'], $rules['amount_currency']);
 
         return $rules;
     }
 
     public function create(array $data): Assignment
     {
+        $data = $this->convertQuotedAmountsToCad($data);
+        $data = $this->resolveAirbnbGuest($data);
+
         $room = Room::findOrFail($data['room_id']);
         $isLongTerm = (bool) ($data['is_long_term'] ?? false);
         $paidUpfront = (bool) ($data['paid_last_month_upfront'] ?? false);
@@ -228,6 +259,47 @@ class AssignmentService
 
             return $assignment;
         });
+    }
+
+    protected function resolveAirbnbGuest(array $data): array
+    {
+        if ((string) ($data['guest_id'] ?? '') !== Guest::AIRBNB_SELECT_VALUE) {
+            return $data;
+        }
+
+        $guest = Guest::create([
+            'name' => trim((string) ($data['airbnb_guest_name'] ?? '')),
+            'source' => Guest::SOURCE_AIRBNB,
+        ]);
+
+        $data['guest_id'] = $guest->id;
+
+        return $data;
+    }
+
+    protected function convertQuotedAmountsToCad(array $data): array
+    {
+        if ((string) ($data['guest_id'] ?? '') !== Guest::AIRBNB_SELECT_VALUE) {
+            return $data;
+        }
+
+        $currency = strtoupper((string) ($data['amount_currency'] ?? 'CAD'));
+
+        if ($currency !== 'USD') {
+            return $data;
+        }
+
+        $rate = $this->exchangeRates->usdToCad();
+
+        foreach (['monthly_rent', 'daily_rent', 'period_rent', 'deposit_amount'] as $field) {
+            if (! array_key_exists($field, $data) || $data[$field] === null || $data[$field] === '') {
+                continue;
+            }
+
+            $data[$field] = round((float) $data[$field] * $rate, 2);
+        }
+
+        return $data;
     }
 
     protected function billShortTermStay(Assignment $assignment): void

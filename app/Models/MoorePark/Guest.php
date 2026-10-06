@@ -12,13 +12,34 @@ class Guest extends Model
 
     protected $table = 'MoorePark_Guests';
 
+    public const SOURCE_DIRECT = 'direct';
+    public const SOURCE_AIRBNB = 'airbnb';
+
+    /** Virtual guest_id posted by the assignment form. */
+    public const AIRBNB_SELECT_VALUE = 'airbnb';
+
     protected $fillable = [
         'name',
+        'source',
         'email',
         'phone',
         'photo_id_path',
         'notes',
     ];
+
+    public function isAirbnb(): bool
+    {
+        return $this->source === self::SOURCE_AIRBNB;
+    }
+
+    public function displayName(): string
+    {
+        if ($this->isAirbnb()) {
+            return 'Airbnb · '.$this->name;
+        }
+
+        return $this->name;
+    }
 
     public function assignments(): HasMany
     {
