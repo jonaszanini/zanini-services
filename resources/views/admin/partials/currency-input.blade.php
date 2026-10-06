@@ -10,7 +10,7 @@
     - required (bool)
     - placeholder (default 0.00)
     - allowEmpty (bool) — optional fields may submit blank when untouched
-    - extraAttributes (raw HTML attributes string, e.g. 'data-monthly-rent')
+    - dataAttribute (string) — data attribute name (e.g. 'monthly-rent' becomes data-monthly-rent)
 --}}
 @php
     $id = $id ?? $name;
@@ -18,7 +18,7 @@
     $required = (bool) ($required ?? false);
     $allowEmpty = (bool) ($allowEmpty ?? false);
     $placeholder = $placeholder ?? '0.00';
-    $extraAttributes = $extraAttributes ?? '';
+    $dataAttribute = $dataAttribute ?? null;
     $displayValue = ($value === null || $value === '')
         ? ''
         : number_format((float) $value, 2, '.', '');
@@ -37,6 +37,6 @@
         data-currency-mask
         @if ($allowEmpty) data-currency-allow-empty="1" @endif
         @if ($required) required @endif
-        {!! $extraAttributes !!}
+        @if ($dataAttribute) data-{{ e($dataAttribute) }} @endif
     >
 </div>
