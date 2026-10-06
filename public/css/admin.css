@@ -801,6 +801,19 @@ p {
   background: var(--admin-primary-soft);
 }
 
+.mp-ledger-diff {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mp-ledger-diff--over {
+  color: #166534;
+}
+
+.mp-ledger-diff--under {
+  color: #b91c1c;
+}
+
 /* Floating action buttons (Financial Ledger quick-add) */
 .admin-fab-group {
   position: fixed;

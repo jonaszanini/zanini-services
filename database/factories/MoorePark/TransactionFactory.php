@@ -28,6 +28,15 @@ class TransactionFactory extends Factory
         ];
     }
 
+    public function configure()
+    {
+        return $this->afterMaking(function (Transaction $transaction) {
+            if ($transaction->expected_amount === null) {
+                $transaction->expected_amount = $transaction->amount;
+            }
+        });
+    }
+
     public function paid(): static
     {
         return $this->state(fn () => [

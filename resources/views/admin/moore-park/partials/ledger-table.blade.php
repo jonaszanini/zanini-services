@@ -49,7 +49,9 @@
                 <tr>
                     <th>Type</th>
                     <th>Description</th>
-                    <th>Amount</th>
+                    <th>Due</th>
+                    <th>Paid</th>
+                    <th>Diff</th>
                     <th>Status</th>
                     <th></th>
                 </tr>
@@ -62,6 +64,9 @@
                             \App\Models\MoorePark\Transaction::TYPE_DISTRIBUTION => 'distribution',
                             default => 'expense',
                         };
+                        $expectedAmount = $transaction->expectedAmount();
+                        $paidAmount = $transaction->paidAmount();
+                        $amountDiff = $transaction->amountDifference();
                     @endphp
                     <tr class="mp-ledger-row mp-ledger-row--{{ $rowTone }}">
                         <td>{{ $typeLabels[$transaction->type] ?? $transaction->type }}</td>
@@ -83,10 +88,29 @@
                             @endif
                         </td>
                         <td>
-                            @if ((float) $transaction->amount <= 0 && $transaction->status === \App\Models\MoorePark\Transaction::STATUS_PENDING)
+                            @if (
+                                $expectedAmount <= 0
+                                && $transaction->status === \App\Models\MoorePark\Transaction::STATUS_PENDING
+                            )
                                 <span class="admin-badge admin-badge--pending">Enter amount</span>
                             @else
-                                ${{ number_format($transaction->amount, 2) }}
+                                ${{ number_format($expectedAmount, 2) }}
+                            @endif
+                        </td>
+                        <td>
+                            @if ($paidAmount !== null)
+                                ${{ number_format($paidAmount, 2) }}
+                            @else
+                                <span class="admin-form-help">&mdash;</span>
+                            @endif
+                        </td>
+                        <td>
+                            @if ($amountDiff === null)
+                                <span class="admin-form-help">&mdash;</span>
+                            @elseif ($amountDiff > 0)
+                                <span class="mp-ledger-diff mp-ledger-diff--over">+${{ number_format($amountDiff, 2) }}</span>
+                            @else
+                                <span class="mp-ledger-diff mp-ledger-diff--under">-${{ number_format(abs($amountDiff), 2) }}</span>
                             @endif
                         </td>
                         <td class="mp-ledger-status">
@@ -118,7 +142,7 @@
                                                     'allowEmpty' => (float) $transaction->amount <= 0,
                                                 ])
                                                 <div class="admin-form-help">
-                                                    Due: ${{ number_format($transaction->amount, 2) }}.
+                                                    Due: ${{ number_format($expectedAmount, 2) }}.
                                                     Enter less if they paid partially — the remainder stays pending.
                                                 </div>
                                             @else
@@ -175,7 +199,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="5" class="admin-table__empty">
+                        <td colspan="7" class="admin-table__empty">
                             No transactions for {{ $month->format('F Y') }} yet.
                             @if ($canInitializeMonth)
                                 Use Initialize {{ $month->format('F') }} above to create rent and utility lines.
