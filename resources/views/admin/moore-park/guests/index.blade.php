@@ -17,6 +17,13 @@
             <div class="cp-filters__actions">
                 <button type="submit" class="admin-btn admin-btn--primary admin-btn--sm">Search</button>
                 <a href="{{ route('admin.moore-park.guests.index') }}" class="admin-btn admin-btn--ghost admin-btn--sm">Reset</a>
+                @if ($archivedCount > 0 || $showArchived)
+                    @if ($showArchived)
+                        <a href="{{ route('admin.moore-park.guests.index', ['search' => $search]) }}" class="admin-btn admin-btn--ghost admin-btn--sm">Show Active</a>
+                    @else
+                        <a href="{{ route('admin.moore-park.guests.index', ['search' => $search, 'archived' => '1']) }}" class="admin-btn admin-btn--ghost admin-btn--sm">Show Archived ({{ $archivedCount }})</a>
+                    @endif
+                @endif
             </div>
         </form>
     </div>
@@ -36,6 +43,7 @@
                         <th>Name</th>
                         <th>Contact</th>
                         <th>Current Room</th>
+                        <th>Credit</th>
                         <th></th>
                     </tr>
                 </thead>
@@ -65,23 +73,51 @@
                                 @endif
                             </td>
                             <td>
+                                @php $balance = $guest->creditBalance(); @endphp
+                                @if ($balance > 0)
+                                    <a href="{{ route('admin.moore-park.credits.show', $guest) }}" class="admin-badge admin-badge--positive">
+                                        ${{ number_format($balance, 2) }}
+                                    </a>
+                                @else
+                                    <a href="{{ route('admin.moore-park.credits.show', $guest) }}" class="admin-form-help">$0.00</a>
+                                @endif
+                            </td>
+                            <td>
                                 <div class="admin-table__actions">
                                     <a href="{{ route('admin.moore-park.guests.edit', $guest) }}" class="admin-btn admin-btn--ghost admin-btn--sm">
                                         Edit
                                     </a>
-                                    <form method="POST" action="{{ route('admin.moore-park.guests.destroy', $guest) }}" onsubmit="return confirm('Delete this guest?');">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="admin-btn admin-btn--danger admin-btn--sm">
-                                            Delete
-                                        </button>
-                                    </form>
+                                    @if ($guest->isArchived())
+                                        <form method="POST" action="{{ route('admin.moore-park.guests.unarchive', $guest) }}">
+                                            @csrf
+                                            <button type="submit" class="admin-btn admin-btn--primary admin-btn--sm">
+                                                Restore
+                                            </button>
+                                        </form>
+                                    @else
+                                        @if ($guest->hasPaymentHistory())
+                                            <form method="POST" action="{{ route('admin.moore-park.guests.archive', $guest) }}" onsubmit="return confirm('Archive this guest? They have payment history.');">
+                                                @csrf
+                                                <button type="submit" class="admin-btn admin-btn--ghost admin-btn--sm">
+                                                    Archive
+                                                </button>
+                                            </form>
+                                        @else
+                                            <form method="POST" action="{{ route('admin.moore-park.guests.destroy', $guest) }}" onsubmit="return confirm('Delete this guest?');">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="admin-btn admin-btn--danger admin-btn--sm">
+                                                    Delete
+                                                </button>
+                                            </form>
+                                        @endif
+                                    @endif
                                 </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="admin-table__empty">No guests found.</td>
+                            <td colspan="6" class="admin-table__empty">No guests found.</td>
                         </tr>
                     @endforelse
                 </tbody>

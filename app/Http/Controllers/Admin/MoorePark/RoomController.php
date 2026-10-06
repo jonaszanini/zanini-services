@@ -18,23 +18,33 @@ class RoomController extends Controller
     ) {
     }
 
-    public function index(): View
+    public function index(Request $request): View
     {
         $this->assignments->expireCompletedStays();
 
-        $rooms = Room::query()
+        $showArchived = $request->query('archived') === '1';
+
+        $query = Room::query()
             ->with(['assignments' => function ($query) {
                 $query->currentlyOccupying()->with('guest');
             }])
             ->orderBy('floor')
-            ->orderBy('name')
-            ->get()
-            ->groupBy('floor');
+            ->orderBy('name');
+
+        if ($showArchived) {
+            $query->archived();
+        } else {
+            $query->active();
+        }
+
+        $rooms = $query->get()->groupBy('floor');
 
         return view('admin.moore-park.rooms.index', [
             'roomsByFloor' => $rooms,
             'floors' => Room::FLOORS,
             'floorLabels' => Room::FLOOR_LABELS,
+            'showArchived' => $showArchived,
+            'archivedCount' => Room::archived()->count(),
         ]);
     }
 
@@ -78,10 +88,34 @@ class RoomController extends Controller
     {
         $name = $room->name;
 
-        $this->rooms->delete($room);
+        try {
+            $this->rooms->delete($room);
+
+            return redirect()
+                ->route('admin.moore-park.rooms.index')
+                ->with('flash_success', "Room \"{$name}\" was deleted.");
+        } catch (\InvalidArgumentException $e) {
+            return redirect()
+                ->route('admin.moore-park.rooms.index')
+                ->with('flash_error', $e->getMessage());
+        }
+    }
+
+    public function archive(Room $room): RedirectResponse
+    {
+        $this->rooms->archive($room);
 
         return redirect()
             ->route('admin.moore-park.rooms.index')
-            ->with('flash_success', "Room \"{$name}\" was deleted.");
+            ->with('flash_success', "Room \"{$room->name}\" was archived.");
+    }
+
+    public function unarchive(Room $room): RedirectResponse
+    {
+        $this->rooms->unarchive($room);
+
+        return redirect()
+            ->route('admin.moore-park.rooms.index', ['archived' => '1'])
+            ->with('flash_success', "Room \"{$room->name}\" was restored.");
     }
 }

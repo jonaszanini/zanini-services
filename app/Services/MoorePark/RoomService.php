@@ -29,9 +29,28 @@ class RoomService
         return $room;
     }
 
+    /**
+     * Delete a room if it has no payment history, otherwise throw.
+     */
     public function delete(Room $room): void
     {
+        if ($room->hasPaymentHistory()) {
+            throw new \InvalidArgumentException(
+                'Cannot delete a room with payment history. Use archive instead.'
+            );
+        }
+
         $room->delete();
+    }
+
+    public function archive(Room $room): void
+    {
+        $room->archive();
+    }
+
+    public function unarchive(Room $room): void
+    {
+        $room->unarchive();
     }
 
     protected function normalize(array $data): array

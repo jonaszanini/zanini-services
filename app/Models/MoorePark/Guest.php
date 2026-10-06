@@ -25,6 +25,11 @@ class Guest extends Model
         'phone',
         'photo_id_path',
         'notes',
+        'archived_at',
+    ];
+
+    protected $casts = [
+        'archived_at' => 'datetime',
     ];
 
     public function isAirbnb(): bool
@@ -49,5 +54,53 @@ class Guest extends Model
     public function refundTransactions(): HasMany
     {
         return $this->hasMany(Transaction::class, 'guest_id');
+    }
+
+    public function creditEntries(): HasMany
+    {
+        return $this->hasMany(TenantCredit::class, 'guest_id');
+    }
+
+    /**
+     * Current credit balance for this tenant. Positive = credit available.
+     */
+    public function creditBalance(): float
+    {
+        return round((float) $this->creditEntries()->sum('amount'), 2);
+    }
+
+    /**
+     * Check if guest has any payment history (transactions linked to their assignments).
+     */
+    public function hasPaymentHistory(): bool
+    {
+        return $this->assignments()
+            ->whereHas('transactions')
+            ->exists();
+    }
+
+    public function isArchived(): bool
+    {
+        return $this->archived_at !== null;
+    }
+
+    public function archive(): void
+    {
+        $this->update(['archived_at' => now()]);
+    }
+
+    public function unarchive(): void
+    {
+        $this->update(['archived_at' => null]);
+    }
+
+    public function scopeActive($query)
+    {
+        return $query->whereNull('archived_at');
+    }
+
+    public function scopeArchived($query)
+    {
+        return $query->whereNotNull('archived_at');
     }
 }

@@ -85,7 +85,6 @@ class DashboardTest extends IntegrationTestCase
             'assignment_id' => $assignment->id,
             'type' => Transaction::TYPE_RENT_INCOME,
             'amount' => 330,
-            'month' => '2026-08-01',
         ]);
     }
 }

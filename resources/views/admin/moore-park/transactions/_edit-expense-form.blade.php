@@ -93,6 +93,25 @@
     </div>
 
     <div class="admin-form-group">
+        <label>
+            <input type="checkbox" name="is_owner_cost" value="1" id="edit_expense_is_owner_cost" @checked(old('is_owner_cost', $transaction->is_owner_cost)) onchange="toggleEditOwnerCostFields()">
+            This is an owner cost (e.g. AC repair, major appliance)
+        </label>
+        <div class="admin-form-help">Owner costs are tracked separately and excluded from the partnership expense pool.</div>
+    </div>
+
+    <div class="admin-form-group" id="edit_expense_owner_contribution_group" @if(!old('is_owner_cost', $transaction->is_owner_cost)) style="display:none;" @endif>
+        <label for="edit_expense_owner_contribution">Owner contribution (if any)</label>
+        @include('admin.partials.currency-input', [
+            'name' => 'owner_contribution',
+            'id' => 'edit_expense_owner_contribution',
+            'value' => old('owner_contribution', $transaction->owner_contribution),
+            'required' => false,
+        ])
+        <div class="admin-form-help">Amount the owner has already contributed toward this cost.</div>
+    </div>
+
+    <div class="admin-form-group">
         <label for="edit_expense_notes">Notes</label>
         <textarea id="edit_expense_notes" name="notes" class="admin-textarea" maxlength="1000">{{ old('notes', $transaction->notes) }}</textarea>
     </div>
@@ -114,6 +133,11 @@
             paidDateGroup.style.display = 'none';
             paymentMethodGroup.style.display = 'none';
         }
+    }
+    function toggleEditOwnerCostFields() {
+        var isOwnerCost = document.getElementById('edit_expense_is_owner_cost').checked;
+        var ownerContributionGroup = document.getElementById('edit_expense_owner_contribution_group');
+        ownerContributionGroup.style.display = isOwnerCost ? '' : 'none';
     }
     </script>
 </form>

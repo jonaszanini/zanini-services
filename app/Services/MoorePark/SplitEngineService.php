@@ -3,6 +3,7 @@
 namespace App\Services\MoorePark;
 
 use App\Models\MoorePark\Setting;
+use App\Models\MoorePark\ShortStay;
 use App\Models\MoorePark\Transaction;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -25,30 +26,67 @@ class SplitEngineService
     {
         $monthStart = $month->copy()->startOfMonth();
 
-        $transactions = Transaction::where('month', $monthStart->toDateString())->get();
+        $transactions = Transaction::whereDate('month', $monthStart->toDateString())->get();
 
         $estimatedIncome = (float) $transactions->whereIn('type', Transaction::INCOME_TYPES)->sum('amount');
         $estimatedExpenses = (float) $transactions->whereIn('type', Transaction::EXPENSE_TYPES)->sum('amount');
 
         $paid = $transactions->where('status', Transaction::STATUS_PAID);
 
-        $realIncome = (float) $paid->whereIn('type', Transaction::INCOME_TYPES)->sum('amount');
-        $realExpenses = (float) $paid->whereIn('type', Transaction::EXPENSE_TYPES)->sum('amount');
+        // Credit payments are excluded from real income because the money was
+        // already counted when the credit was received (overpayment/deposit).
+        $realIncome = (float) $paid
+            ->whereIn('type', Transaction::INCOME_TYPES)
+            ->where('payment_method', '!=', Transaction::METHOD_CREDIT)
+            ->sum('amount');
+
+        // Add short-stay payouts received this month.
+        $shortStayPayouts = ShortStay::query()
+            ->where('is_paid', true)
+            ->whereNotNull('payout_date')
+            ->whereYear('payout_date', $monthStart->year)
+            ->whereMonth('payout_date', $monthStart->month)
+            ->get();
+
+        $shortStayIncome = (float) $shortStayPayouts->sum(fn ($s) => $s->totalAmount());
+        $realIncome += $shortStayIncome;
+
+        // Separate partnership expenses from owner costs.
+        // Owner costs are excluded from the partnership expense pool.
+        $partnershipExpenses = $paid
+            ->whereIn('type', Transaction::EXPENSE_TYPES)
+            ->filter(fn ($t) => ! $t->is_owner_cost);
+
+        $ownerCostTransactions = $paid
+            ->whereIn('type', Transaction::EXPENSE_TYPES)
+            ->filter(fn ($t) => $t->is_owner_cost);
+
+        $realExpenses = (float) $partnershipExpenses->sum('amount');
+        $ownerCostsTotal = (float) $ownerCostTransactions->sum('amount');
+        $ownerContributionTotal = (float) $ownerCostTransactions->sum('owner_contribution');
 
         $netBalance = round($realIncome - $realExpenses, 2);
 
-        // Out-of-pocket reimbursements: paid expenses where a specific
-        // partner personally fronted the cash. They get that money back
-        // on top of their percentage share of the net balance.
+        // Out-of-pocket reimbursements for PARTNERSHIP expenses only.
+        // Owner cost reimbursements are tracked separately.
         $reimbursements = [
-            Transaction::PARTNER_LANDLORD => (float) $paid
-                ->whereIn('type', Transaction::EXPENSE_TYPES)
+            Transaction::PARTNER_LANDLORD => (float) $partnershipExpenses
                 ->where('paid_by', Transaction::PARTNER_LANDLORD)
                 ->sum('amount'),
-            Transaction::PARTNER_MANAGER => (float) $paid
-                ->whereIn('type', Transaction::EXPENSE_TYPES)
+            Transaction::PARTNER_MANAGER => (float) $partnershipExpenses
                 ->where('paid_by', Transaction::PARTNER_MANAGER)
                 ->sum('amount'),
+        ];
+
+        // Owner cost reimbursements: what each partner paid out of pocket for
+        // owner costs, minus any owner contributions already received.
+        $ownerCostReimbursements = [
+            Transaction::PARTNER_LANDLORD => (float) $ownerCostTransactions
+                ->where('paid_by', Transaction::PARTNER_LANDLORD)
+                ->sum(fn ($t) => (float) $t->amount - (float) ($t->owner_contribution ?? 0)),
+            Transaction::PARTNER_MANAGER => (float) $ownerCostTransactions
+                ->where('paid_by', Transaction::PARTNER_MANAGER)
+                ->sum(fn ($t) => (float) $t->amount - (float) ($t->owner_contribution ?? 0)),
         ];
 
         $totalReimbursements = round(array_sum($reimbursements), 2);
@@ -57,8 +95,8 @@ class SplitEngineService
         $landlordPct = $settings->landlordPercentageDecimal();
         $managerPct = $settings->managerPercentageDecimal();
 
-        // The pool to split is the net balance (real income minus real expenses).
-        // This represents the economic profit of the property for the month.
+        // The pool to split is the net balance (real income minus partnership expenses).
+        // Owner costs are excluded from this calculation.
         // Reimbursements are paid on top of the split share, not subtracted from
         // the pool first — otherwise out-of-pocket expenses get double-counted.
         $splitShare = [
@@ -105,6 +143,17 @@ class SplitEngineService
             'total_share' => $totalShare,
             'distributed' => $distributed,
             'remaining_to_distribute' => $remainingToDistribute,
+            'owner_costs' => [
+                'total' => round($ownerCostsTotal, 2),
+                'owner_contribution' => round($ownerContributionTotal, 2),
+                'owed_by_owner' => round($ownerCostsTotal - $ownerContributionTotal, 2),
+                'reimbursements' => [
+                    Transaction::PARTNER_LANDLORD => round($ownerCostReimbursements[Transaction::PARTNER_LANDLORD], 2),
+                    Transaction::PARTNER_MANAGER => round($ownerCostReimbursements[Transaction::PARTNER_MANAGER], 2),
+                ],
+            ],
+            'short_stay_income' => round($shortStayIncome, 2),
+            'short_stay_payouts' => $shortStayPayouts,
         ];
     }
 

@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin\MoorePark;
 
 use App\Http\Controllers\Controller;
 use App\Models\MoorePark\Guest;
+use App\Models\MoorePark\Room;
+use App\Models\MoorePark\ShortStay;
 use App\Models\MoorePark\Transaction;
 use App\Services\MoorePark\MonthlyInitializationService;
 use App\Services\MoorePark\SplitEngineService;
@@ -29,7 +31,7 @@ class DashboardController extends Controller
 
         $query = Transaction::query()
             ->with(['assignment.guest', 'assignment.room', 'utility', 'guest', 'etransferEmail'])
-            ->where('month', $month->toDateString());
+            ->whereDate('month', $month->toDateString());
 
         if ($typeFilter !== '') {
             $query->where('type', $typeFilter);
@@ -45,6 +47,20 @@ class DashboardController extends Controller
             $editTransaction = Transaction::find($editId);
         }
 
+        $shortStays = ShortStay::query()
+            ->with('room')
+            ->where(function ($q) use ($month) {
+                $monthEnd = $month->copy()->endOfMonth();
+                $q->whereBetween('check_in', [$month, $monthEnd])
+                    ->orWhereBetween('check_out', [$month, $monthEnd])
+                    ->orWhere(function ($q2) use ($month, $monthEnd) {
+                        $q2->where('check_in', '<', $month)
+                            ->where('check_out', '>', $monthEnd);
+                    });
+            })
+            ->orderBy('check_in')
+            ->get();
+
         return view('admin.moore-park.dashboard.index', [
             'month' => $month,
             'figures' => $this->splitEngine->calculateForMonth($month),
@@ -52,7 +68,9 @@ class DashboardController extends Controller
             'typeFilter' => $typeFilter,
             'statusFilter' => $statusFilter,
             'canInitializeMonth' => $this->monthlyInitialization->hasPendingWorkForMonth($month),
-            'guests' => Guest::orderBy('name')->get(),
+            'guests' => Guest::active()->orderBy('name')->get(),
+            'rooms' => Room::active()->orderBy('floor')->orderBy('name')->get(),
+            'shortStays' => $shortStays,
             'openModal' => old('_modal', $request->query('modal')),
             'editTransaction' => $editTransaction,
             'partnerConstants' => [

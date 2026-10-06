@@ -39,7 +39,12 @@
             <div class="admin-stat">
                 <div class="admin-stat__label">Real Income</div>
                 <div class="admin-stat__value admin-stat__value--positive">{{ $fmt($figures['real_income']) }}</div>
-                <div class="admin-stat__sub">Rent actually marked paid</div>
+                <div class="admin-stat__sub">
+                    Rent paid
+                    @if (($figures['short_stay_income'] ?? 0) > 0)
+                        + {{ $fmt($figures['short_stay_income']) }} short stays
+                    @endif
+                </div>
             </div>
             <div class="admin-stat">
                 <div class="admin-stat__label">Estimated Expenses</div>
@@ -96,13 +101,117 @@
                 </div>
             @endforeach
         </div>
+
+        @if (($figures['owner_costs']['total'] ?? 0) > 0)
+            <div class="admin-card">
+                <div class="admin-card__title">Owner Costs</div>
+                <div class="admin-form-help">Expenses to be covered by the property owner (not part of partnership split).</div>
+
+                <table style="width: 100%; margin-top: 12px; font-size: 14px;">
+                    <tr>
+                        <td style="color: var(--admin-muted); padding: 4px 0;">Total owner costs</td>
+                        <td style="text-align: right; padding: 4px 0;">{{ $fmt($figures['owner_costs']['total']) }}</td>
+                    </tr>
+                    <tr>
+                        <td style="color: var(--admin-muted); padding: 4px 0;">Owner contribution received</td>
+                        <td style="text-align: right; padding: 4px 0;">{{ $fmt($figures['owner_costs']['owner_contribution']) }}</td>
+                    </tr>
+                    <tr style="border-top: 1px solid var(--admin-border); font-weight: 700;">
+                        <td style="padding: 8px 0 4px;">Still owed by owner</td>
+                        <td style="text-align: right; padding: 8px 0 4px;">{{ $fmt($figures['owner_costs']['owed_by_owner']) }}</td>
+                    </tr>
+                    @foreach ($partnerConstants as $key => $partner)
+                        @if ($figures['owner_costs']['reimbursements'][$partner] > 0)
+                            <tr>
+                                <td style="color: var(--admin-muted); padding: 4px 0;">{{ \App\Models\MoorePark\Transaction::partnerLabel($partner) }} owed by owner</td>
+                                <td style="text-align: right; padding: 4px 0;">{{ $fmt($figures['owner_costs']['reimbursements'][$partner]) }}</td>
+                            </tr>
+                        @endif
+                    @endforeach
+                </table>
+            </div>
+        @endif
     </div>
 
+    @if ($shortStays->isNotEmpty())
+        <div class="admin-card">
+            <div class="admin-card__title">Short-Term Stays</div>
+            <div class="admin-table-scroll">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Platform</th>
+                            <th>Guest</th>
+                            <th>Room</th>
+                            <th>Dates</th>
+                            <th>Amount</th>
+                            <th>Payout</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($shortStays as $stay)
+                            <tr>
+                                <td>{{ $stay->platformLabel() }}</td>
+                                <td>{{ $stay->guest_name }}</td>
+                                <td>{{ $stay->room->name }}</td>
+                                <td>
+                                    {{ $stay->check_in->format('M j') }}–{{ $stay->check_out->format('M j') }}
+                                    <div class="admin-form-help">{{ $stay->nightsCount() }} {{ $stay->nightsCount() === 1 ? 'night' : 'nights' }}</div>
+                                </td>
+                                <td>${{ number_format($stay->totalAmount(), 2) }}</td>
+                                <td>
+                                    @if ($stay->is_paid)
+                                        <span class="admin-badge admin-badge--paid">Received</span>
+                                        @if ($stay->payout_date)
+                                            <div class="admin-form-help">{{ $stay->payout_date->format('M j, Y') }}</div>
+                                        @endif
+                                    @else
+                                        <span class="admin-badge admin-badge--pending">Pending</span>
+                                    @endif
+                                </td>
+                                <td>
+                                    <div class="admin-table__actions">
+                                        @unless ($stay->is_paid)
+                                            <details style="position: relative;">
+                                                <summary class="mp-ledger-mark-paid">Mark Received</summary>
+                                                <form method="POST" action="{{ route('admin.moore-park.short-stays.mark-paid', $stay) }}" style="position: absolute; right: 0; top: 100%; background: var(--admin-bg); border: 1px solid var(--admin-border); border-radius: 8px; padding: 12px; z-index: 10; min-width: 200px;">
+                                                    @csrf
+                                                    <div class="admin-form-group" style="margin-bottom: 8px;">
+                                                        <label for="payout_date_{{ $stay->id }}">Payout Date</label>
+                                                        <input id="payout_date_{{ $stay->id }}" name="payout_date" type="date" class="admin-input" value="{{ now()->format('Y-m-d') }}" required>
+                                                    </div>
+                                                    <div class="admin-form-actions">
+                                                        <button type="submit" class="admin-btn admin-btn--primary admin-btn--sm">Confirm</button>
+                                                    </div>
+                                                </form>
+                                            </details>
+                                        @endunless
+                                        <form method="POST" action="{{ route('admin.moore-park.short-stays.destroy', $stay) }}" onsubmit="return confirm('Delete this short stay?');" style="display: inline;">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="mp-ledger-mark-paid mp-ledger-mark-paid--danger">Delete</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    @endif
+
     <div class="admin-fab-group">
+        <button type="button" class="admin-fab admin-fab--secondary" data-modal-open="short-stay-modal">+ Short Stay</button>
         <button type="button" class="admin-fab admin-fab--secondary" data-modal-open="expense-modal">+ Expense</button>
         <button type="button" class="admin-fab admin-fab--secondary" data-modal-open="refund-modal">+ Refund</button>
         <button type="button" class="admin-fab" data-modal-open="distribution-modal">+ Partner Draw</button>
     </div>
+
+    <x-admin-modal id="short-stay-modal" title="Add Short-Term Stay" :open="($openModal ?? '') === 'short-stay'">
+        @include('admin.moore-park.transactions._short-stay-form', ['month' => $month, 'rooms' => $rooms])
+    </x-admin-modal>
 
     <x-admin-modal id="expense-modal" title="Log an expense" :open="($openModal ?? '') === 'expense'">
         @include('admin.moore-park.transactions._expense-form', ['month' => $month])

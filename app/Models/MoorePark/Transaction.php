@@ -14,6 +14,7 @@ class Transaction extends Model
 
     // Types
     public const TYPE_RENT_INCOME = 'rent_income';
+    public const TYPE_CREDIT_RECEIVED = 'credit_received';
     public const TYPE_UTILITY_EXPENSE = 'utility_expense';
     public const TYPE_SUPPLY_EXPENSE = 'supply_expense';
     public const TYPE_GUEST_REFUND = 'guest_refund';
@@ -21,6 +22,7 @@ class Transaction extends Model
 
     public const TYPES = [
         self::TYPE_RENT_INCOME,
+        self::TYPE_CREDIT_RECEIVED,
         self::TYPE_UTILITY_EXPENSE,
         self::TYPE_SUPPLY_EXPENSE,
         self::TYPE_GUEST_REFUND,
@@ -28,7 +30,7 @@ class Transaction extends Model
     ];
 
     /** Types that count as "income" in the estimated/real income totals. */
-    public const INCOME_TYPES = [self::TYPE_RENT_INCOME];
+    public const INCOME_TYPES = [self::TYPE_RENT_INCOME, self::TYPE_CREDIT_RECEIVED];
 
     /** Types that count as "expense" in the estimated/real expense totals. */
     public const EXPENSE_TYPES = [
@@ -46,8 +48,9 @@ class Transaction extends Model
     // Payment methods
     public const METHOD_CASH = 'cash';
     public const METHOD_ETRANSFER = 'etransfer';
+    public const METHOD_CREDIT = 'credit';
 
-    public const METHODS = [self::METHOD_CASH, self::METHOD_ETRANSFER];
+    public const METHODS = [self::METHOD_CASH, self::METHOD_ETRANSFER, self::METHOD_CREDIT];
 
     // Partners (used for `paid_by` and `partner`)
     public const PARTNER_LANDLORD = 'landlord';
@@ -81,6 +84,8 @@ class Transaction extends Model
         'payment_method',
         'etransfer_email_id',
         'paid_by',
+        'is_owner_cost',
+        'owner_contribution',
         'partner',
         'assignment_id',
         'utility_id',
@@ -95,6 +100,8 @@ class Transaction extends Model
         'month' => 'date',
         'due_date' => 'date',
         'paid_at' => 'datetime',
+        'is_owner_cost' => 'boolean',
+        'owner_contribution' => 'decimal:2',
     ];
 
     public function assignment(): BelongsTo

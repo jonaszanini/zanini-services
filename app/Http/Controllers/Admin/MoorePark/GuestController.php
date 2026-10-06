@@ -23,10 +23,17 @@ class GuestController extends Controller
         $this->assignments->expireCompletedStays();
 
         $search = trim((string) $request->query('search'));
+        $showArchived = $request->query('archived') === '1';
 
         $query = Guest::query()->with(['assignments' => function ($q) {
             $q->currentlyOccupying()->with('room');
         }])->orderBy('name');
+
+        if ($showArchived) {
+            $query->archived();
+        } else {
+            $query->active();
+        }
 
         if ($search !== '') {
             $query->where(function ($q) use ($search) {
@@ -39,6 +46,8 @@ class GuestController extends Controller
         return view('admin.moore-park.guests.index', [
             'guests' => $query->paginate(15)->withQueryString(),
             'search' => $search,
+            'showArchived' => $showArchived,
+            'archivedCount' => Guest::archived()->count(),
         ]);
     }
 
@@ -82,10 +91,34 @@ class GuestController extends Controller
     {
         $name = $guest->name;
 
-        $this->guests->delete($guest);
+        try {
+            $this->guests->delete($guest);
+
+            return redirect()
+                ->route('admin.moore-park.guests.index')
+                ->with('flash_success', "\"{$name}\" was deleted.");
+        } catch (\InvalidArgumentException $e) {
+            return redirect()
+                ->route('admin.moore-park.guests.index')
+                ->with('flash_error', $e->getMessage());
+        }
+    }
+
+    public function archive(Guest $guest): RedirectResponse
+    {
+        $this->guests->archive($guest);
 
         return redirect()
             ->route('admin.moore-park.guests.index')
-            ->with('flash_success', "\"{$name}\" was deleted.");
+            ->with('flash_success', "\"{$guest->name}\" was archived.");
+    }
+
+    public function unarchive(Guest $guest): RedirectResponse
+    {
+        $this->guests->unarchive($guest);
+
+        return redirect()
+            ->route('admin.moore-park.guests.index', ['archived' => '1'])
+            ->with('flash_success', "\"{$guest->name}\" was restored.");
     }
 }
