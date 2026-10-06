@@ -45,6 +45,26 @@ class TransactionController extends Controller
             ->with('flash_success', $message);
     }
 
+    public function syncUtilities(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'month' => ['required', 'date'],
+        ]);
+
+        $month = Carbon::parse($validated['month']);
+        $monthLabel = $month->format('F Y');
+        $created = $this->monthlyInitialization->syncMissingUtilitiesForMonth($month);
+        $monthParam = $month->startOfMonth()->format('Y-m-d');
+
+        $message = $created > 0
+            ? "Added {$created} missing utility bill(s) for {$monthLabel}."
+            : "No missing utilities for {$monthLabel}. All active bills are already on the ledger.";
+
+        return redirect()
+            ->route('admin.moore-park.dashboard', ['month' => $monthParam])
+            ->with('flash_success', $message);
+    }
+
     public function markPaid(Request $request, Transaction $transaction): RedirectResponse
     {
         $validated = $request->validate(TransactionService::markPaidValidationRules());

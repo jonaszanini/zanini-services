@@ -18,23 +18,32 @@ class RoomController extends Controller
     ) {
     }
 
-    public function index(): View
+    public function index(Request $request): View
     {
         $this->assignments->expireCompletedStays();
 
-        $rooms = Room::query()
-            ->with(['assignments' => function ($query) {
-                $query->currentlyOccupying()->with('guest');
+        $status = (string) $request->query('status', 'active');
+
+        $query = Room::query()
+            ->with(['assignments' => function ($q) {
+                $q->currentlyOccupying()->with('guest');
             }])
             ->orderBy('floor')
-            ->orderBy('name')
-            ->get()
-            ->groupBy('floor');
+            ->orderBy('name');
+
+        if ($status === 'active') {
+            $query->where('is_active', true);
+        } elseif ($status === 'archived') {
+            $query->where('is_active', false);
+        }
+
+        $rooms = $query->get()->groupBy('floor');
 
         return view('admin.moore-park.rooms.index', [
             'roomsByFloor' => $rooms,
             'floors' => Room::FLOORS,
             'floorLabels' => Room::FLOOR_LABELS,
+            'status' => $status,
         ]);
     }
 
@@ -83,5 +92,25 @@ class RoomController extends Controller
         return redirect()
             ->route('admin.moore-park.rooms.index')
             ->with('flash_success', "Room \"{$name}\" was deleted.");
+    }
+
+    public function archive(Room $room): RedirectResponse
+    {
+        $room->is_active = false;
+        $room->save();
+
+        return redirect()
+            ->route('admin.moore-park.rooms.index')
+            ->with('flash_success', "Room \"{$room->name}\" was archived.");
+    }
+
+    public function unarchive(Room $room): RedirectResponse
+    {
+        $room->is_active = true;
+        $room->save();
+
+        return redirect()
+            ->route('admin.moore-park.rooms.index', ['status' => 'archived'])
+            ->with('flash_success', "Room \"{$room->name}\" was restored.");
     }
 }

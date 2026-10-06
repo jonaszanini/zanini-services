@@ -247,6 +247,28 @@ class MonthlyInitializationService
             ->exists();
     }
 
+    /**
+     * Sync any missing recurring utilities for an already-initialized month.
+     *
+     * This is idempotent: it only adds utilities that are active but not yet
+     * billed for the given month. Use when a new utility (e.g. Bell) was added
+     * after a month was already initialized.
+     */
+    public function syncMissingUtilitiesForMonth(Carbon $month): int
+    {
+        $monthStart = $month->copy()->startOfMonth();
+
+        return $this->initializeUtilities($monthStart);
+    }
+
+    /**
+     * Check if there are missing utilities for a month that could be synced.
+     */
+    public function hasMissingUtilitiesForMonth(Carbon $month): bool
+    {
+        return $this->hasPendingUtilityWork($month->copy()->startOfMonth());
+    }
+
     protected function hasPendingRentWork(Carbon $monthStart, Carbon $monthEnd): bool
     {
         $pending = false;

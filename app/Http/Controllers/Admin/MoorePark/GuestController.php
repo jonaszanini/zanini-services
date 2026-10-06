@@ -23,10 +23,17 @@ class GuestController extends Controller
         $this->assignments->expireCompletedStays();
 
         $search = trim((string) $request->query('search'));
+        $status = (string) $request->query('status', 'active');
 
         $query = Guest::query()->with(['assignments' => function ($q) {
             $q->currentlyOccupying()->with('room');
         }])->orderBy('name');
+
+        if ($status === 'active') {
+            $query->active();
+        } elseif ($status === 'archived') {
+            $query->archived();
+        }
 
         if ($search !== '') {
             $query->where(function ($q) use ($search) {
@@ -39,6 +46,7 @@ class GuestController extends Controller
         return view('admin.moore-park.guests.index', [
             'guests' => $query->paginate(15)->withQueryString(),
             'search' => $search,
+            'status' => $status,
         ]);
     }
 
@@ -87,5 +95,23 @@ class GuestController extends Controller
         return redirect()
             ->route('admin.moore-park.guests.index')
             ->with('flash_success', "\"{$name}\" was deleted.");
+    }
+
+    public function archive(Guest $guest): RedirectResponse
+    {
+        $this->guests->archive($guest);
+
+        return redirect()
+            ->route('admin.moore-park.guests.index')
+            ->with('flash_success', "\"{$guest->name}\" was archived.");
+    }
+
+    public function unarchive(Guest $guest): RedirectResponse
+    {
+        $this->guests->unarchive($guest);
+
+        return redirect()
+            ->route('admin.moore-park.guests.index', ['status' => 'archived'])
+            ->with('flash_success', "\"{$guest->name}\" was restored.");
     }
 }

@@ -56,6 +56,22 @@ class GuestService
         $guest->delete();
     }
 
+    public function archive(Guest $guest): Guest
+    {
+        $guest->archived_at = now();
+        $guest->save();
+
+        return $guest;
+    }
+
+    public function unarchive(Guest $guest): Guest
+    {
+        $guest->archived_at = null;
+        $guest->save();
+
+        return $guest;
+    }
+
     protected function storePhoto(UploadedFile $photo): string
     {
         return $photo->store(self::PHOTO_DIRECTORY, self::PHOTO_DISK);

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\MoorePark;
 
 use App\Http\Controllers\Controller;
+use App\Models\MoorePark\Assignment;
 use App\Models\MoorePark\Guest;
 use App\Models\MoorePark\Transaction;
 use App\Services\MoorePark\MonthlyInitializationService;
@@ -27,6 +28,9 @@ class DashboardController extends Controller
         $typeFilter = (string) $request->query('type', '');
         $statusFilter = (string) $request->query('status', '');
 
+        $monthStart = $month->copy()->startOfMonth();
+        $monthEnd = $monthStart->copy()->endOfMonth();
+
         $query = Transaction::query()
             ->with(['assignment.guest', 'assignment.room', 'utility', 'guest', 'etransferEmail'])
             ->where('month', $month->toDateString());
@@ -45,6 +49,24 @@ class DashboardController extends Controller
             $editTransaction = Transaction::find($editId);
         }
 
+        $shortStays = Assignment::query()
+            ->with(['guest', 'room'])
+            ->where('is_long_term', false)
+            ->where('start_date', '<=', $monthEnd)
+            ->where(function ($q) use ($monthStart) {
+                $q->whereNull('end_date')->orWhere('end_date', '>=', $monthStart);
+            })
+            ->orderBy('start_date')
+            ->get();
+
+        $ownerCosts = Transaction::query()
+            ->with(['utility'])
+            ->where('month', $month->toDateString())
+            ->where('paid_by', Transaction::PARTNER_LANDLORD)
+            ->whereIn('type', Transaction::EXPENSE_TYPES)
+            ->orderByDesc('paid_at')
+            ->get();
+
         return view('admin.moore-park.dashboard.index', [
             'month' => $month,
             'figures' => $this->splitEngine->calculateForMonth($month),
@@ -52,13 +74,16 @@ class DashboardController extends Controller
             'typeFilter' => $typeFilter,
             'statusFilter' => $statusFilter,
             'canInitializeMonth' => $this->monthlyInitialization->hasPendingWorkForMonth($month),
-            'guests' => Guest::orderBy('name')->get(),
+            'canSyncUtilities' => $this->monthlyInitialization->hasMissingUtilitiesForMonth($month),
+            'guests' => Guest::active()->orderBy('name')->get(),
             'openModal' => old('_modal', $request->query('modal')),
             'editTransaction' => $editTransaction,
             'partnerConstants' => [
                 'landlord' => Transaction::PARTNER_LANDLORD,
                 'manager' => Transaction::PARTNER_MANAGER,
             ],
+            'shortStays' => $shortStays,
+            'ownerCosts' => $ownerCosts,
         ]);
     }
 

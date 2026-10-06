@@ -24,6 +24,16 @@
             <div class="admin-month-nav__init">
                 @include('admin.moore-park.partials.initialize-month-button', ['month' => $month, 'redirect' => 'dashboard'])
             </div>
+        @elseif ($canSyncUtilities)
+            <div class="admin-month-nav__init">
+                <form method="POST" action="{{ route('admin.moore-park.transactions.sync-utilities') }}" class="mp-initialize-month">
+                    @csrf
+                    <input type="hidden" name="month" value="{{ $month->format('Y-m-d') }}">
+                    <button type="submit" class="admin-btn admin-btn--sm" title="Add any new recurring utilities that were created after this month was initialized">
+                        Sync Recurring Bills
+                    </button>
+                </form>
+            </div>
         @endif
     </div>
 
@@ -95,6 +105,105 @@
                     </table>
                 </div>
             @endforeach
+        </div>
+
+        {{-- Short Stays Section --}}
+        <div class="admin-card">
+            <div class="admin-section-header">
+                <h3 class="admin-section-header__title">Short Stays</h3>
+                <a href="{{ route('admin.moore-park.assignments.create') }}" class="admin-btn admin-btn--sm">+ Add Short Stay</a>
+            </div>
+            @if ($shortStays->isEmpty())
+                <div class="admin-empty-state">
+                    <div class="admin-empty-state__title">No short stays this month</div>
+                    Short-term rentals and Airbnb bookings for {{ $month->format('F Y') }} will appear here.
+                </div>
+            @else
+                <div class="admin-table-scroll">
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th>Guest</th>
+                                <th>Room</th>
+                                <th>Dates</th>
+                                <th>Rate</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($shortStays as $stay)
+                                <tr>
+                                    <td>
+                                        {{ $stay->guest->displayName() }}
+                                        @if ($stay->guest->isAirbnb())
+                                            <span class="admin-badge admin-badge--pending">Airbnb</span>
+                                        @endif
+                                    </td>
+                                    <td>{{ $stay->room->name }}</td>
+                                    <td>
+                                        {{ $stay->start_date->format('M j') }}
+                                        @if ($stay->end_date)
+                                            &ndash; {{ $stay->end_date->format('M j, Y') }}
+                                        @endif
+                                    </td>
+                                    <td>{{ $stay->rentLabel() }}</td>
+                                    <td>
+                                        <div class="admin-table__actions">
+                                            <a href="{{ route('admin.moore-park.assignments.edit', $stay) }}" class="admin-btn admin-btn--ghost admin-btn--sm">
+                                                Manage
+                                            </a>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </div>
+
+        {{-- Owner Costs Section --}}
+        <div class="admin-card">
+            <div class="admin-section-header">
+                <h3 class="admin-section-header__title">Owner Costs</h3>
+            </div>
+            @if ($ownerCosts->isEmpty())
+                <div class="admin-empty-state">
+                    <div class="admin-empty-state__title">No owner costs this month</div>
+                    Expenses paid out-of-pocket by {{ \App\Models\MoorePark\Transaction::partnerLabel(\App\Models\MoorePark\Transaction::PARTNER_LANDLORD) }} for {{ $month->format('F Y') }} will appear here.
+                </div>
+            @else
+                <div class="admin-table-scroll">
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th>Description</th>
+                                <th>Amount</th>
+                                <th>Date Paid</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($ownerCosts as $cost)
+                                <tr>
+                                    <td>
+                                        @if ($cost->utility)
+                                            {{ $cost->utility->name }}
+                                        @else
+                                            {{ $cost->description }}
+                                        @endif
+                                    </td>
+                                    <td>{{ $fmt($cost->amount) }}</td>
+                                    <td>{{ $cost->paid_at ? $cost->paid_at->format('M j, Y') : '—' }}</td>
+                                    <td>
+                                        <span class="admin-badge admin-badge--{{ $cost->status }}">{{ ucfirst($cost->status) }}</span>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
         </div>
     </div>
 

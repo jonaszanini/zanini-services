@@ -24,6 +24,14 @@ class GuestFactory extends Factory
             'source' => Guest::SOURCE_DIRECT,
             'email' => $this->faker->unique()->safeEmail(),
             'phone' => $this->faker->numerify('##########'),
+            'archived_at' => null,
         ];
+    }
+
+    public function archived(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'archived_at' => now(),
+        ]);
     }
 }

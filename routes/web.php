@@ -49,7 +49,11 @@ Route::prefix('admin')->name('admin.')->middleware(['auth'])->group(function () 
         Route::post('/dashboard/distributions', [MoorePark_DashboardController::class, 'storeDistribution'])->name('dashboard.distributions.store');
 
         Route::resource('rooms', MoorePark_RoomController::class)->except(['show']);
+        Route::post('/rooms/{room}/archive', [MoorePark_RoomController::class, 'archive'])->name('rooms.archive');
+        Route::post('/rooms/{room}/unarchive', [MoorePark_RoomController::class, 'unarchive'])->name('rooms.unarchive');
         Route::resource('guests', MoorePark_GuestController::class)->except(['show']);
+        Route::post('/guests/{guest}/archive', [MoorePark_GuestController::class, 'archive'])->name('guests.archive');
+        Route::post('/guests/{guest}/unarchive', [MoorePark_GuestController::class, 'unarchive'])->name('guests.unarchive');
 
         Route::get('/assignments/create', [MoorePark_AssignmentController::class, 'create'])->name('assignments.create');
         Route::post('/assignments', [MoorePark_AssignmentController::class, 'store'])->name('assignments.store');
@@ -59,6 +63,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth'])->group(function () 
 
         Route::get('/transactions', [MoorePark_TransactionController::class, 'index'])->name('transactions.index');
         Route::post('/transactions/initialize-month', [MoorePark_TransactionController::class, 'initializeMonth'])->name('transactions.initialize-month');
+        Route::post('/transactions/sync-utilities', [MoorePark_TransactionController::class, 'syncUtilities'])->name('transactions.sync-utilities');
         Route::post('/transactions/{transaction}/mark-paid', [MoorePark_TransactionController::class, 'markPaid'])->name('transactions.mark-paid');
         Route::post('/transactions/{transaction}/revert-paid', [MoorePark_TransactionController::class, 'revertPaid'])->name('transactions.revert-paid');
         Route::get('/transactions/expenses/create', [MoorePark_TransactionController::class, 'createExpense'])->name('transactions.expenses.create');

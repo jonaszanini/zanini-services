@@ -13,9 +13,17 @@
                     <label for="search" class="sr-only">Search</label>
                     <input id="search" name="search" type="text" class="admin-input" value="{{ $search }}" placeholder="Search name, email, or phone">
                 </div>
+                <div class="admin-form-group" style="margin-bottom: 0;">
+                    <label for="status" class="sr-only">Status</label>
+                    <select id="status" name="status" class="admin-select">
+                        <option value="active" @selected($status === 'active')>Active guests</option>
+                        <option value="archived" @selected($status === 'archived')>Archived guests</option>
+                        <option value="all" @selected($status === 'all')>All guests</option>
+                    </select>
+                </div>
             </div>
             <div class="cp-filters__actions">
-                <button type="submit" class="admin-btn admin-btn--primary admin-btn--sm">Search</button>
+                <button type="submit" class="admin-btn admin-btn--primary admin-btn--sm">Apply</button>
                 <a href="{{ route('admin.moore-park.guests.index') }}" class="admin-btn admin-btn--ghost admin-btn--sm">Reset</a>
             </div>
         </form>
@@ -52,7 +60,12 @@
                                     <span class="admin-form-help">None</span>
                                 @endif
                             </td>
-                            <td>{{ $guest->displayName() }}</td>
+                            <td>
+                                {{ $guest->displayName() }}
+                                @if ($guest->isArchived())
+                                    <span class="admin-badge admin-badge--archived">Archived</span>
+                                @endif
+                            </td>
                             <td>
                                 @if ($guest->email)<div>{{ $guest->email }}</div>@endif
                                 @if ($guest->phone)<div class="admin-form-help">{{ $guest->phone }}</div>@endif
@@ -69,6 +82,21 @@
                                     <a href="{{ route('admin.moore-park.guests.edit', $guest) }}" class="admin-btn admin-btn--ghost admin-btn--sm">
                                         Edit
                                     </a>
+                                    @if ($guest->isArchived())
+                                        <form method="POST" action="{{ route('admin.moore-park.guests.unarchive', $guest) }}">
+                                            @csrf
+                                            <button type="submit" class="admin-btn admin-btn--ghost admin-btn--sm">
+                                                Unarchive
+                                            </button>
+                                        </form>
+                                    @else
+                                        <form method="POST" action="{{ route('admin.moore-park.guests.archive', $guest) }}">
+                                            @csrf
+                                            <button type="submit" class="admin-btn admin-btn--ghost admin-btn--sm">
+                                                Archive
+                                            </button>
+                                        </form>
+                                    @endif
                                     <form method="POST" action="{{ route('admin.moore-park.guests.destroy', $guest) }}" onsubmit="return confirm('Delete this guest?');">
                                         @csrf
                                         @method('DELETE')

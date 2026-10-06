@@ -63,4 +63,9 @@ class Room extends Model
     {
         return self::FLOOR_LABELS[$this->floor] ?? $this->floor;
     }
+
+    public function isArchived(): bool
+    {
+        return ! $this->is_active;
+    }
 }

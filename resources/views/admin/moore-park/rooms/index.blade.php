@@ -7,6 +7,25 @@
     @include('admin.moore-park.partials.subnav')
 
     <div class="admin-card">
+        <form method="GET" action="{{ route('admin.moore-park.rooms.index') }}" class="cp-filters">
+            <div class="cp-filters__fields">
+                <div class="admin-form-group" style="margin-bottom: 0;">
+                    <label for="status" class="sr-only">Status</label>
+                    <select id="status" name="status" class="admin-select">
+                        <option value="active" @selected($status === 'active')>Active rooms</option>
+                        <option value="archived" @selected($status === 'archived')>Archived rooms</option>
+                        <option value="all" @selected($status === 'all')>All rooms</option>
+                    </select>
+                </div>
+            </div>
+            <div class="cp-filters__actions">
+                <button type="submit" class="admin-btn admin-btn--primary admin-btn--sm">Apply</button>
+                <a href="{{ route('admin.moore-park.rooms.index') }}" class="admin-btn admin-btn--ghost admin-btn--sm">Reset</a>
+            </div>
+        </form>
+    </div>
+
+    <div class="admin-card">
         <div style="display:flex; justify-content:flex-end; margin-bottom: 12px;">
             <a href="{{ route('admin.moore-park.rooms.create') }}" class="admin-btn admin-btn--primary admin-btn--sm">
                 + New Room
@@ -63,16 +82,33 @@
                                             <span class="admin-badge admin-badge--vacant">Vacant</span>
                                         @endif
                                     </td>
-                                    <td>
-                                        <div class="admin-table__actions">
-                                            <a href="{{ route('admin.moore-park.assignments.create', ['room_id' => $room->id]) }}" class="admin-btn admin-btn--primary admin-btn--sm">
-                                                {{ $activeAssignments->isNotEmpty() ? 'Add Roommate' : 'Assign Guest' }}
-                                            </a>
-                                            <a href="{{ route('admin.moore-park.rooms.edit', $room) }}" class="admin-btn admin-btn--ghost admin-btn--sm">
-                                                Edit
-                                            </a>
-                                        </div>
-                                    </td>
+                            <td>
+                                <div class="admin-table__actions">
+                                    @if ($room->is_active)
+                                        <a href="{{ route('admin.moore-park.assignments.create', ['room_id' => $room->id]) }}" class="admin-btn admin-btn--primary admin-btn--sm">
+                                            {{ $activeAssignments->isNotEmpty() ? 'Add Roommate' : 'Assign Guest' }}
+                                        </a>
+                                    @endif
+                                    <a href="{{ route('admin.moore-park.rooms.edit', $room) }}" class="admin-btn admin-btn--ghost admin-btn--sm">
+                                        Edit
+                                    </a>
+                                    @if ($room->is_active)
+                                        <form method="POST" action="{{ route('admin.moore-park.rooms.archive', $room) }}">
+                                            @csrf
+                                            <button type="submit" class="admin-btn admin-btn--ghost admin-btn--sm">
+                                                Archive
+                                            </button>
+                                        </form>
+                                    @else
+                                        <form method="POST" action="{{ route('admin.moore-park.rooms.unarchive', $room) }}">
+                                            @csrf
+                                            <button type="submit" class="admin-btn admin-btn--ghost admin-btn--sm">
+                                                Unarchive
+                                            </button>
+                                        </form>
+                                    @endif
+                                </div>
+                            </td>
                                 </tr>
                             @empty
                                 <tr>

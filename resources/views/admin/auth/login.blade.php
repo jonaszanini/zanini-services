@@ -7,10 +7,16 @@
     <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
     <link rel="icon" href="{{ asset_v('favicon.png') }}" type="image/png" sizes="32x32">
     <link rel="apple-touch-icon" href="{{ asset_v('apple-touch-icon.png') }}">
+    {{-- Theme bootstrap: set data-theme before CSS paints to avoid flash --}}
+    <script nonce="{{ csp_nonce() }}">(function(){var t=localStorage.getItem('theme');if(!t){t=window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'}document.documentElement.setAttribute('data-theme',t)})()</script>
     <link rel="stylesheet" href="{{ asset_v('css/admin.css') }}">
 </head>
 <body>
     <div class="admin-auth-page">
+        <button type="button" class="admin-theme-toggle" data-theme-toggle aria-label="Toggle dark mode" style="position: fixed; top: 16px; right: 16px;">
+            <span class="admin-theme-toggle__icon--light" aria-hidden="true">☀️</span>
+            <span class="admin-theme-toggle__icon--dark" aria-hidden="true">🌙</span>
+        </button>
         <div class="admin-auth-card">
             <div class="admin-auth-card__logo" aria-hidden="true">Z</div>
             <div class="admin-auth-card__title">Zanini Services</div>

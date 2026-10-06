@@ -1,6 +1,30 @@
 (function () {
   "use strict";
 
+  function initThemeToggle() {
+    var toggles = document.querySelectorAll("[data-theme-toggle]");
+    if (!toggles.length) {
+      return;
+    }
+
+    function getTheme() {
+      return document.documentElement.getAttribute("data-theme") || "light";
+    }
+
+    function setTheme(theme) {
+      document.documentElement.setAttribute("data-theme", theme);
+      localStorage.setItem("theme", theme);
+      document.cookie = "theme=" + theme + ";path=/;max-age=31536000;SameSite=Lax";
+    }
+
+    toggles.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var current = getTheme();
+        setTheme(current === "dark" ? "light" : "dark");
+      });
+    });
+  }
+
   function initSidebarToggle() {
     var menuBtn = document.querySelector("[data-sidebar-toggle]");
     var sidebar = document.querySelector("[data-sidebar]");
@@ -644,6 +668,7 @@
   }
 
   document.addEventListener("DOMContentLoaded", function () {
+    initThemeToggle();
     initSidebarToggle();
     initPasswordToggles();
     initCurrencyMasks();
