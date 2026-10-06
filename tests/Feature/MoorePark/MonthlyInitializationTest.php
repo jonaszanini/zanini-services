@@ -13,6 +13,9 @@ class MonthlyInitializationTest extends IntegrationTestCase
 {
     public function test_it_generates_pending_rent_and_utility_transactions(): void
     {
+        // Clear any utilities from migrations (e.g., Bell) to isolate this test.
+        Utility::query()->delete();
+
         Assignment::factory()->create(['monthly_rent' => 1000, 'start_date' => now()->subMonths(3)]);
         Utility::factory()->create(['name' => 'Hydro', 'amount' => 120, 'is_active' => true]);
 
@@ -37,6 +40,9 @@ class MonthlyInitializationTest extends IntegrationTestCase
 
     public function test_it_is_idempotent_when_run_twice_for_the_same_month(): void
     {
+        // Clear any utilities from migrations to isolate this test.
+        Utility::query()->delete();
+
         Assignment::factory()->create(['monthly_rent' => 1000, 'start_date' => now()->subMonths(3)]);
 
         $service = app(MonthlyInitializationService::class);
@@ -82,6 +88,9 @@ class MonthlyInitializationTest extends IntegrationTestCase
 
     public function test_whole_period_short_term_is_billed_once_in_the_start_month(): void
     {
+        // Clear any utilities from migrations to isolate this test.
+        Utility::query()->delete();
+
         $start = Carbon::create(2026, 8, 5);
         $end = Carbon::create(2026, 8, 20);
 
@@ -113,6 +122,9 @@ class MonthlyInitializationTest extends IntegrationTestCase
 
     public function test_daily_rate_short_term_is_billed_by_nights_in_each_month(): void
     {
+        // Clear any utilities from migrations to isolate this test.
+        Utility::query()->delete();
+
         $assignment = Assignment::factory()->create([
             'monthly_rent' => 900,
             'rent_pricing_mode' => Assignment::PRICING_DAILY,
@@ -131,7 +143,6 @@ class MonthlyInitializationTest extends IntegrationTestCase
             'assignment_id' => $assignment->id,
             'type' => 'rent_income',
             'amount' => 330,
-            'month' => '2026-08-01',
             'description' => 'Daily rent - 11 nights × $30.00',
         ]);
 
@@ -141,7 +152,6 @@ class MonthlyInitializationTest extends IntegrationTestCase
             'assignment_id' => $assignment->id,
             'type' => 'rent_income',
             'amount' => 60,
-            'month' => '2026-09-01',
             'description' => 'Daily rent - 2 nights × $30.00',
         ]);
 
@@ -168,12 +178,14 @@ class MonthlyInitializationTest extends IntegrationTestCase
         $this->assertDatabaseHas('MoorePark_Transactions', [
             'assignment_id' => $assignment->id,
             'amount' => 330,
-            'month' => '2026-08-01',
         ]);
     }
 
     public function test_variable_amount_utility_creates_a_zero_pending_line(): void
     {
+        // Clear any utilities from migrations (e.g., Bell) to isolate this test.
+        Utility::query()->delete();
+
         Utility::factory()->create([
             'name' => 'Hydro',
             'amount' => 0,

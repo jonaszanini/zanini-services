@@ -154,7 +154,7 @@ class MonthlyInitializationService
 
         $existing = Transaction::where('type', Transaction::TYPE_RENT_INCOME)
             ->where('assignment_id', $assignment->id)
-            ->where('month', $monthStart->toDateString())
+            ->whereDate('month', $monthStart->toDateString())
             ->first();
 
         if ($existing) {

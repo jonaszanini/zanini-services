@@ -31,7 +31,7 @@ class DashboardController extends Controller
 
         $query = Transaction::query()
             ->with(['assignment.guest', 'assignment.room', 'utility', 'guest', 'etransferEmail'])
-            ->where('month', $month->toDateString());
+            ->whereDate('month', $month->toDateString());
 
         if ($typeFilter !== '') {
             $query->where('type', $typeFilter);

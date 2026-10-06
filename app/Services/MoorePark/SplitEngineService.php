@@ -26,7 +26,7 @@ class SplitEngineService
     {
         $monthStart = $month->copy()->startOfMonth();
 
-        $transactions = Transaction::where('month', $monthStart->toDateString())->get();
+        $transactions = Transaction::whereDate('month', $monthStart->toDateString())->get();
 
         $estimatedIncome = (float) $transactions->whereIn('type', Transaction::INCOME_TYPES)->sum('amount');
         $estimatedExpenses = (float) $transactions->whereIn('type', Transaction::EXPENSE_TYPES)->sum('amount');

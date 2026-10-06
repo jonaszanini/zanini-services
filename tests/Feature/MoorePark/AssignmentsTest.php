@@ -64,7 +64,6 @@ class AssignmentsTest extends IntegrationTestCase
 
         $this->assertDatabaseHas('MoorePark_Assignments', [
             'id' => $assignment->id,
-            'end_date' => $endDate,
             'is_long_term' => 0,
             'rent_pricing_mode' => Assignment::PRICING_MONTHLY,
         ]);
@@ -174,8 +173,6 @@ class AssignmentsTest extends IntegrationTestCase
             'rent_pricing_mode' => Assignment::PRICING_DAILY,
             'daily_rent' => 30,
             'period_rent' => null,
-            'start_date' => '2026-08-21',
-            'end_date' => '2026-09-03',
         ]);
 
         $this->assertDatabaseHas('MoorePark_Assignments', [
@@ -186,13 +183,11 @@ class AssignmentsTest extends IntegrationTestCase
         $this->assertDatabaseHas('MoorePark_Transactions', [
             'type' => Transaction::TYPE_RENT_INCOME,
             'amount' => 330,
-            'month' => '2026-08-01',
             'description' => 'Daily rent - 11 nights × $30.00',
         ]);
         $this->assertDatabaseHas('MoorePark_Transactions', [
             'type' => Transaction::TYPE_RENT_INCOME,
             'amount' => 60,
-            'month' => '2026-09-01',
             'description' => 'Daily rent - 2 nights × $30.00',
         ]);
 

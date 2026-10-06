@@ -56,6 +56,7 @@ class TransactionService
 
         return DB::transaction(function () use ($transaction, $data, $paidAt, $paidAmount, $dueAmount, $expectedAmount, $etransferEmailId, $saveExcessAsCredit) {
             $excessAmount = 0;
+            $rentAmount = $paidAmount;
 
             // Handle overpayment for rent transactions
             if (
@@ -64,11 +65,12 @@ class TransactionService
                 && $saveExcessAsCredit
             ) {
                 $excessAmount = round($paidAmount - $dueAmount, 2);
+                $rentAmount = $dueAmount; // Rent transaction gets only what was due
             }
 
-            // Record the full payment on the rent transaction (the amount actually paid)
+            // Record the rent portion on the rent transaction
             $updateData = [
-                'amount' => $paidAmount,
+                'amount' => $rentAmount,
                 'expected_amount' => $expectedAmount,
                 'status' => Transaction::STATUS_PAID,
                 'paid_at' => $paidAt,
@@ -172,7 +174,7 @@ class TransactionService
                 ->where('type', Transaction::TYPE_RENT_INCOME)
                 ->where('status', Transaction::STATUS_PENDING)
                 ->where('description', 'Rent balance remaining')
-                ->where('month', $transaction->month->toDateString())
+                ->whereDate('month', $transaction->month->toDateString())
                 ->where('id', '!=', $transaction->id);
 
             if ($transaction->assignment_id) {
