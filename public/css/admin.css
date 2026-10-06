@@ -188,9 +188,6 @@ html,
 body {
   margin: 0;
   padding: 0;
-  /* Ensure html/body can properly support viewport height calculations */
-  min-height: 100vh;
-  min-height: 100dvh;
 }
 
 body {

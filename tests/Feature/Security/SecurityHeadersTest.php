@@ -76,16 +76,39 @@ class SecurityHeadersTest extends TestCase
         $this->assertStringContainsString('includeSubDomains', $hsts);
     }
 
+    public function test_hsts_header_sent_for_any_non_local_env_over_https(): void
+    {
+        // HSTS should be sent for any env that isn't 'local' or 'testing'
+        foreach (['production', 'prod', 'live', 'staging'] as $env) {
+            config(['app.env' => $env]);
+
+            $response = $this->get('/login', ['X-Forwarded-Proto' => 'https']);
+
+            $response->assertHeader('Strict-Transport-Security', null, "HSTS should be sent for env '{$env}'");
+        }
+    }
+
     public function test_hsts_header_absent_in_testing(): void
     {
         config(['app.env' => 'testing']);
 
-        $response = $this->get('/login');
+        // Even over HTTPS, testing env should not send HSTS
+        $response = $this->get('/login', ['X-Forwarded-Proto' => 'https']);
 
         $this->assertNull($response->headers->get('Strict-Transport-Security'));
     }
 
-    public function test_hsts_header_absent_in_production_over_http(): void
+    public function test_hsts_header_absent_in_local(): void
+    {
+        config(['app.env' => 'local']);
+
+        // Even over HTTPS, local env should not send HSTS
+        $response = $this->get('/login', ['X-Forwarded-Proto' => 'https']);
+
+        $this->assertNull($response->headers->get('Strict-Transport-Security'));
+    }
+
+    public function test_hsts_header_absent_over_http(): void
     {
         config(['app.env' => 'production']);
 

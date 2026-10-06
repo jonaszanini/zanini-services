@@ -35,13 +35,14 @@ class SecurityHeaders
         /** @var Response $response */
         $response = $next($request);
 
-        $isProduction = config('app.env') === 'production';
+        // HSTS should be sent over HTTPS in non-local/testing environments.
+        // We don't require APP_ENV === 'production' exactly, since production
+        // setups may use other values like 'prod' or 'live'. The key safety
+        // check is that the request is actually secure (HTTPS).
+        $env = config('app.env');
+        $isLocalOrTesting = in_array($env, ['local', 'testing'], true);
 
-        // HSTS should be sent over HTTPS in production. On shared hosting behind
-        // a reverse proxy, $request->secure() may be false even for HTTPS requests
-        // if TrustProxies isn't configured. We check both the env and whether the
-        // request appears to be secure (via the forwarded proto or direct HTTPS).
-        if ($isProduction && $this->isSecureRequest($request)) {
+        if (!$isLocalOrTesting && $this->isSecureRequest($request)) {
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }
 

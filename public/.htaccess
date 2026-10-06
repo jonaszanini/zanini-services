@@ -32,15 +32,15 @@ DirectoryIndex index.php
     Header always unset X-Powered-By
     Header unset X-Powered-By
 
-    # Remove any server-level CSP header to prevent conflicts.
-    # Hostinger/shared hosting may set a default "upgrade-insecure-requests" CSP.
-    # Browsers enforce ALL CSP headers, so duplicate CSPs cause the strictest
-    # intersection to be applied. We want only our app's comprehensive CSP.
-    # The app's CSP includes upgrade-insecure-requests along with all other
-    # directives, so removing the server's redundant header is safe.
-    Header always unset Content-Security-Policy "expr=%{REQUEST_URI} =~ m#^/index\.php#"
-    Header unset Content-Security-Policy "expr=%{REQUEST_URI} =~ m#^/index\.php#"
-
-    # Ensure HSTS is not stripped by server caching layers.
-    # The actual HSTS header is set by SecurityHeaders middleware in production.
+    # Remove server-level CSP header set by Hostinger's "Force HTTPS" feature.
+    # Hostinger writes 'Header always set Content-Security-Policy "upgrade-insecure-requests"'
+    # to the parent public_html/.htaccess. The 'always set' directive replaces PHP's CSP.
+    # This child .htaccess merges after the parent, and PHP/FastCGI response headers
+    # are in the onsuccess table (not always), so 'always unset' drops only the
+    # server's header while preserving the app's CSP from SecurityHeaders middleware.
+    #
+    # If the app's CSP still doesn't come through after deploy, manually remove
+    # the CSP line from public_html/.htaccess or disable Hostinger's CSP option
+    # in hPanel. HTTPS redirection is already handled by the app.
+    Header always unset Content-Security-Policy
 </IfModule>
