@@ -295,9 +295,13 @@ p {
 .admin-sidebar {
   position: fixed;
   top: var(--admin-topbar-height);
-  bottom: 0;
   left: 0;
   width: var(--admin-sidebar-width);
+  /* Use explicit height instead of bottom:0 for better cross-browser support.
+     Some browsers/configs have issues with fixed elements using top+bottom.
+     100dvh handles mobile browser address bar changes; 100vh is fallback. */
+  height: calc(100vh - var(--admin-topbar-height));
+  height: calc(100dvh - var(--admin-topbar-height));
   background: var(--admin-sidebar-bg);
   border-right: 1px solid var(--admin-sidebar-border);
   overflow-y: auto;

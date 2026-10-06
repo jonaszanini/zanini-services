@@ -10,6 +10,13 @@ class TrustProxies extends Middleware
     /**
      * The trusted proxies for this application.
      *
+     * Left unset (null) because Hostinger LiteSpeed serves PHP directly with no
+     * reverse proxy in front. Trusting all proxies ('*') would make $request->ip()
+     * spoofable via X-Forwarded-For, bypassing IP-based login throttling.
+     *
+     * HSTS detection uses a separate isSecureRequest() check in SecurityHeaders
+     * that reads forwarded headers directly without requiring trusted proxies.
+     *
      * @var array<int, string>|string|null
      */
     protected $proxies;
