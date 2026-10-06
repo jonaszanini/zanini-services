@@ -118,7 +118,7 @@ class LedgerTest extends IntegrationTestCase
         ]);
 
         $this->actingAsAdmin()
-            ->get(route('admin.moore-park.transactions.index'))
+            ->get(route('admin.moore-park.dashboard'))
             ->assertOk()
             ->assertSee('Due')
             ->assertSee('Paid')
