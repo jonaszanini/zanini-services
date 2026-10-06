@@ -12,9 +12,11 @@ class TransactionService
     {
         return [
             'amount' => ['required', 'numeric', 'min:0.01', 'max:99999.99'],
-            'payment_method' => ['required', 'string', 'in:'.implode(',', Transaction::METHODS)],
+            'payment_method' => ['required', 'string', 'in:'.implode(',', array_diff(Transaction::METHODS, [Transaction::METHOD_CREDIT]))],
             'paid_date' => ['nullable', 'date'],
             'paid_by' => ['nullable', 'string', 'in:'.implode(',', Transaction::PARTNERS)],
+            'etransfer_email_id' => ['nullable', 'exists:MoorePark_EtransferEmails,id'],
+            'save_excess_as_credit' => ['nullable', 'boolean'],
         ];
     }
 
@@ -35,14 +37,44 @@ class TransactionService
             $expectedAmount = $paidAmount;
         }
 
-        return DB::transaction(function () use ($transaction, $data, $paidAt, $paidAmount, $dueAmount, $expectedAmount) {
+        // Determine e-transfer email ID: use provided, keep existing, or clear
+        $etransferEmailId = $data['etransfer_email_id'] ?? $transaction->etransfer_email_id;
+
+        // Duplicate protection: check if this e-transfer is already linked to another paid transaction
+        if ($etransferEmailId) {
+            $existingLink = Transaction::where('etransfer_email_id', $etransferEmailId)
+                ->where('status', Transaction::STATUS_PAID)
+                ->where('id', '!=', $transaction->id)
+                ->exists();
+
+            if ($existingLink) {
+                throw new \InvalidArgumentException('This e-transfer is already linked to another payment.');
+            }
+        }
+
+        $saveExcessAsCredit = ! empty($data['save_excess_as_credit']);
+
+        return DB::transaction(function () use ($transaction, $data, $paidAt, $paidAmount, $dueAmount, $expectedAmount, $etransferEmailId, $saveExcessAsCredit) {
+            $actualPaidAmount = $paidAmount;
+            $excessAmount = 0;
+
+            // Handle overpayment for rent transactions
+            if (
+                $transaction->type === Transaction::TYPE_RENT_INCOME
+                && $paidAmount > $dueAmount
+                && $saveExcessAsCredit
+            ) {
+                $excessAmount = round($paidAmount - $dueAmount, 2);
+                $actualPaidAmount = $dueAmount;
+            }
+
             $updateData = [
-                'amount' => $paidAmount,
+                'amount' => $actualPaidAmount,
                 'expected_amount' => $expectedAmount,
                 'status' => Transaction::STATUS_PAID,
                 'paid_at' => $paidAt,
                 'payment_method' => $data['payment_method'],
-                'etransfer_email_id' => null,
+                'etransfer_email_id' => $etransferEmailId,
             ];
 
             if (in_array($transaction->type, Transaction::EXPENSE_TYPES, true)) {
@@ -50,6 +82,17 @@ class TransactionService
             }
 
             $transaction->update($updateData);
+
+            // Record overpayment as tenant credit
+            if ($excessAmount > 0 && $transaction->assignment?->guest) {
+                $creditService = app(\App\Services\MoorePark\TenantCreditService::class);
+                $creditService->recordOverpayment(
+                    $transaction->assignment->guest,
+                    $excessAmount,
+                    $transaction,
+                    sprintf('Excess from $%s payment (due $%s)', number_format($paidAmount, 2), number_format($dueAmount, 2))
+                );
+            }
 
             // Partial rent payment: leave the unpaid balance as a new pending line.
             if (
@@ -147,6 +190,8 @@ class TransactionService
             'payment_method' => ['nullable', 'string', 'in:'.implode(',', Transaction::METHODS)],
             'paid_date' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:1000'],
+            'is_owner_cost' => ['nullable', 'boolean'],
+            'owner_contribution' => ['nullable', 'numeric', 'min:0', 'max:99999.99'],
         ];
     }
 
@@ -173,6 +218,11 @@ class TransactionService
                 : now();
         }
 
+        $isOwnerCost = ! empty($data['is_owner_cost']);
+        $ownerContribution = $isOwnerCost && isset($data['owner_contribution'])
+            ? round((float) $data['owner_contribution'], 2)
+            : null;
+
         return Transaction::create([
             'type' => Transaction::TYPE_SUPPLY_EXPENSE,
             'amount' => $amount,
@@ -183,6 +233,8 @@ class TransactionService
             'paid_at' => $paidAt,
             'payment_method' => $isPaid ? ($data['payment_method'] ?? Transaction::METHOD_ETRANSFER) : null,
             'paid_by' => $data['paid_by'] ?? null,
+            'is_owner_cost' => $isOwnerCost,
+            'owner_contribution' => $ownerContribution,
             'description' => $data['description'],
             'notes' => $data['notes'] ?? null,
         ]);
@@ -226,6 +278,11 @@ class TransactionService
                 : ($transaction->paid_at ?? now());
         }
 
+        $isOwnerCost = ! empty($data['is_owner_cost']);
+        $ownerContribution = $isOwnerCost && isset($data['owner_contribution'])
+            ? round((float) $data['owner_contribution'], 2)
+            : null;
+
         $transaction->update([
             'amount' => $amount,
             'expected_amount' => $amount,
@@ -235,6 +292,8 @@ class TransactionService
             'paid_at' => $paidAt,
             'payment_method' => $isPaid ? ($data['payment_method'] ?? Transaction::METHOD_ETRANSFER) : null,
             'paid_by' => $data['paid_by'] ?? null,
+            'is_owner_cost' => $isOwnerCost,
+            'owner_contribution' => $ownerContribution,
             'description' => $data['description'],
             'notes' => $data['notes'] ?? null,
         ]);

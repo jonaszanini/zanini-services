@@ -50,10 +50,29 @@ class GuestService
         return $guest;
     }
 
+    /**
+     * Delete a guest if they have no payment history, otherwise throw.
+     */
     public function delete(Guest $guest): void
     {
+        if ($guest->hasPaymentHistory()) {
+            throw new \InvalidArgumentException(
+                'Cannot delete a guest with payment history. Use archive instead.'
+            );
+        }
+
         $this->deletePhoto($guest->photo_id_path);
         $guest->delete();
+    }
+
+    public function archive(Guest $guest): void
+    {
+        $guest->archive();
+    }
+
+    public function unarchive(Guest $guest): void
+    {
+        $guest->unarchive();
     }
 
     protected function storePhoto(UploadedFile $photo): string

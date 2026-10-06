@@ -34,12 +34,14 @@ class Room extends Model
         'has_ensuite',
         'rent_amount',
         'is_active',
+        'archived_at',
     ];
 
     protected $casts = [
         'has_ensuite' => 'boolean',
         'is_active' => 'boolean',
         'rent_amount' => 'decimal:2',
+        'archived_at' => 'datetime',
     ];
 
     public function assignments(): HasMany
@@ -62,5 +64,40 @@ class Room extends Model
     public function floorLabel(): string
     {
         return self::FLOOR_LABELS[$this->floor] ?? $this->floor;
+    }
+
+    /**
+     * Check if room has any payment history (transactions linked to its assignments).
+     */
+    public function hasPaymentHistory(): bool
+    {
+        return $this->assignments()
+            ->whereHas('transactions')
+            ->exists();
+    }
+
+    public function isArchived(): bool
+    {
+        return $this->archived_at !== null;
+    }
+
+    public function archive(): void
+    {
+        $this->update(['archived_at' => now()]);
+    }
+
+    public function unarchive(): void
+    {
+        $this->update(['archived_at' => null]);
+    }
+
+    public function scopeActive($query)
+    {
+        return $query->whereNull('archived_at');
+    }
+
+    public function scopeArchived($query)
+    {
+        return $query->whereNotNull('archived_at');
     }
 }

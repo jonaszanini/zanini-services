@@ -46,8 +46,9 @@ class Transaction extends Model
     // Payment methods
     public const METHOD_CASH = 'cash';
     public const METHOD_ETRANSFER = 'etransfer';
+    public const METHOD_CREDIT = 'credit';
 
-    public const METHODS = [self::METHOD_CASH, self::METHOD_ETRANSFER];
+    public const METHODS = [self::METHOD_CASH, self::METHOD_ETRANSFER, self::METHOD_CREDIT];
 
     // Partners (used for `paid_by` and `partner`)
     public const PARTNER_LANDLORD = 'landlord';
@@ -81,6 +82,8 @@ class Transaction extends Model
         'payment_method',
         'etransfer_email_id',
         'paid_by',
+        'is_owner_cost',
+        'owner_contribution',
         'partner',
         'assignment_id',
         'utility_id',
@@ -95,6 +98,8 @@ class Transaction extends Model
         'month' => 'date',
         'due_date' => 'date',
         'paid_at' => 'datetime',
+        'is_owner_cost' => 'boolean',
+        'owner_contribution' => 'decimal:2',
     ];
 
     public function assignment(): BelongsTo

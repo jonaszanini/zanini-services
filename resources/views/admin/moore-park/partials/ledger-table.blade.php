@@ -86,6 +86,9 @@
                             @if ($transaction->paid_by)
                                 <div class="admin-form-help">Paid by: {{ \App\Models\MoorePark\Transaction::partnerLabel($transaction->paid_by) }}</div>
                             @endif
+                            @if ($transaction->is_owner_cost)
+                                <span class="admin-badge admin-badge--owner">Owner Cost</span>
+                            @endif
                         </td>
                         <td>
                             @if (
@@ -120,7 +123,9 @@
                                     @if ($transaction->paid_at)
                                         &middot; {{ $transaction->paid_at->format('M j, Y') }}
                                     @endif
-                                    @if ($transaction->etransferEmail) &middot; {{ $transaction->etransferEmail->email }} @endif
+                                    @if ($transaction->etransferEmail)
+                                        &middot; <span title="E-transfer: {{ $transaction->etransferEmail->email }}">{{ $transaction->etransferEmail->label ?? $transaction->etransferEmail->email }}</span>
+                                    @endif
                                 </span>
                             @endif
                             <span class="admin-badge admin-badge--{{ $transaction->status }}">{{ ucfirst($transaction->status) }}</span>
@@ -184,6 +189,15 @@
                                                     @endforeach
                                                 </select>
                                                 <div class="admin-form-help">If a partner fronted the money, select them — they're reimbursed before the profit split.</div>
+                                            </div>
+                                        @endif
+                                        @if ($transaction->type === \App\Models\MoorePark\Transaction::TYPE_RENT_INCOME && $transaction->assignment)
+                                            <div class="admin-form-group">
+                                                <label>
+                                                    <input type="checkbox" name="save_excess_as_credit" value="1">
+                                                    Save any excess as tenant credit
+                                                </label>
+                                                <div class="admin-form-help">If they paid more than due, the excess becomes credit for future rent.</div>
                                             </div>
                                         @endif
                                         <div class="admin-form-actions">
