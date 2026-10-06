@@ -7,8 +7,11 @@
     <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
     <link rel="icon" href="{{ asset_v('favicon.png') }}" type="image/png" sizes="32x32">
     <link rel="apple-touch-icon" href="{{ asset_v('apple-touch-icon.png') }}">
-    {{-- Theme bootstrap: set data-theme before CSS paints to avoid flash --}}
-    <script nonce="{{ csp_nonce() }}">(function(){var t=localStorage.getItem('theme');if(!t){t=window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'}document.documentElement.setAttribute('data-theme',t)})()</script>
+    {{-- Theme bootstrap: set data-theme before CSS paints to avoid flash.
+         This script is allowed by CSP via sha256 hash (see config/csp.php).
+         DO NOT modify this script without updating the hash in config/csp.php
+         and public/.htaccess - the test suite will fail if they drift. --}}
+    <script>(function(){var t=localStorage.getItem('theme');if(!t){t=window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'}document.documentElement.setAttribute('data-theme',t)})()</script>
     <link rel="stylesheet" href="{{ asset_v('css/admin.css') }}">
     @stack('head')
 </head>

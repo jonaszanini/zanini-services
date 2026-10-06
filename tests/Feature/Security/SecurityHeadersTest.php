@@ -46,6 +46,62 @@ class SecurityHeadersTest extends TestCase
         $this->assertStringContainsString("frame-ancestors 'none'", $csp);
     }
 
+    public function test_csp_uses_sha256_hash_for_inline_script(): void
+    {
+        $response = $this->get('/login');
+
+        $csp = $response->headers->get('Content-Security-Policy');
+
+        $this->assertNotNull($csp);
+        // CSP should use sha256 hash, not nonces
+        $this->assertStringContainsString("'sha256-", $csp);
+        $this->assertStringNotContainsString("'nonce-", $csp);
+        // Verify the configured hash is in the CSP
+        $configuredHash = config('csp.theme_bootstrap_hash');
+        $this->assertStringContainsString("'{$configuredHash}'", $csp);
+    }
+
+    public function test_csp_hash_matches_theme_bootstrap_script(): void
+    {
+        // Get the configured script and hash
+        $configuredScript = config('csp.theme_bootstrap_script');
+        $configuredHash = config('csp.theme_bootstrap_hash');
+
+        // Compute the actual hash of the script
+        $computedHash = 'sha256-' . base64_encode(hash('sha256', $configuredScript, true));
+
+        $this->assertSame(
+            $configuredHash,
+            $computedHash,
+            'The configured hash must match the SHA256 of the theme bootstrap script. ' .
+            "Run: echo -n '{$configuredScript}' | openssl dgst -sha256 -binary | openssl base64"
+        );
+    }
+
+    public function test_rendered_theme_script_matches_configured_script(): void
+    {
+        $response = $this->get('/login');
+        $content = $response->getContent();
+
+        // Extract the theme bootstrap script from the rendered HTML
+        // The script is: <script>(function(){...})()</script>
+        preg_match('/<script>\(function\(\)\{var t=localStorage[^<]+\)<\/script>/', $content, $matches);
+
+        $this->assertNotEmpty($matches, 'Theme bootstrap script should be present in rendered HTML');
+
+        // Extract just the script content (without <script> tags)
+        $renderedScript = preg_replace('/<\/?script>/', '', $matches[0]);
+
+        $configuredScript = config('csp.theme_bootstrap_script');
+
+        $this->assertSame(
+            $configuredScript,
+            $renderedScript,
+            'The rendered theme bootstrap script must exactly match config/csp.php. ' .
+            'If you changed the script, update the hash in config/csp.php and public/.htaccess'
+        );
+    }
+
     public function test_csp_includes_upgrade_insecure_requests(): void
     {
         $response = $this->get('/login');

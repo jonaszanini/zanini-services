@@ -713,6 +713,22 @@
     });
   }
 
+  function initVariableAmountToggle() {
+    var checkbox = document.querySelector("[data-variable-amount]");
+    var group = document.querySelector("[data-fixed-amount-group]");
+
+    if (!checkbox || !group) {
+      return;
+    }
+
+    function refresh() {
+      group.hidden = checkbox.checked;
+    }
+
+    checkbox.addEventListener("change", refresh);
+    refresh();
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     initThemeToggle();
     initSidebarToggle();
@@ -723,5 +739,6 @@
     initDetailsClose();
     initConfirmForms();
     initExpenseFormToggles();
+    initVariableAmountToggle();
   });
 })();

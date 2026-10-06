@@ -42,22 +42,3 @@
     <button type="submit" class="admin-btn admin-btn--primary">Save</button>
     <a href="{{ route('admin.moore-park.settings.index') }}" class="admin-btn admin-btn--ghost">Cancel</a>
 </div>
-
-@once
-@push('scripts')
-<script nonce="{{ csp_nonce() }}">
-(function () {
-    var checkbox = document.querySelector('[data-variable-amount]');
-    var group = document.querySelector('[data-fixed-amount-group]');
-    if (!checkbox || !group) return;
-
-    function refresh() {
-        group.hidden = checkbox.checked;
-    }
-
-    checkbox.addEventListener('change', refresh);
-    refresh();
-})();
-</script>
-@endpush
-@endonce
