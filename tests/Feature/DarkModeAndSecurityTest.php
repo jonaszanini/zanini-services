@@ -17,7 +17,7 @@ class DarkModeAndSecurityTest extends TestCase
         ]);
     }
 
-    public function test_login_page_has_theme_bootstrap_script_with_nonce(): void
+    public function test_login_page_has_theme_bootstrap_script(): void
     {
         $response = $this->get('/login');
 
@@ -25,7 +25,8 @@ class DarkModeAndSecurityTest extends TestCase
         $response->assertSee('data-theme-toggle', false);
         $response->assertSee("localStorage.getItem('theme')", false);
         $content = $response->getContent();
-        $this->assertMatchesRegularExpression('/nonce="[A-Za-z0-9+\/=]+"/', $content);
+        // Script should be present without nonce (uses hash-based CSP)
+        $this->assertStringContainsString('<script>(function(){var t=localStorage', $content);
     }
 
     public function test_admin_layout_has_theme_toggle_button(): void
@@ -42,7 +43,7 @@ class DarkModeAndSecurityTest extends TestCase
         $response->assertSee('admin-theme-toggle', false);
     }
 
-    public function test_admin_layout_has_theme_bootstrap_script_with_nonce(): void
+    public function test_admin_layout_has_theme_bootstrap_script(): void
     {
         $this->post('/login', [
             'username' => 'admin',
@@ -53,12 +54,13 @@ class DarkModeAndSecurityTest extends TestCase
 
         $response->assertOk();
         $content = $response->getContent();
-        $this->assertMatchesRegularExpression('/nonce="[A-Za-z0-9+\/=]+"/', $content);
+        // Script should be present without nonce (uses hash-based CSP)
+        $this->assertStringContainsString('<script>(function(){var t=localStorage', $content);
         $this->assertStringContainsString("localStorage.getItem('theme')", $content);
         $this->assertStringContainsString("prefers-color-scheme:dark", $content);
     }
 
-    public function test_csp_header_is_present_and_allows_nonce(): void
+    public function test_csp_header_is_present_and_allows_hash(): void
     {
         $response = $this->get('/login');
 
@@ -66,7 +68,7 @@ class DarkModeAndSecurityTest extends TestCase
         $response->assertHeader('Content-Security-Policy');
 
         $csp = $response->headers->get('Content-Security-Policy');
-        $this->assertStringContainsString("script-src 'self' 'nonce-", $csp);
+        $this->assertStringContainsString("script-src 'self' 'sha256-", $csp);
         $this->assertStringContainsString("frame-ancestors 'none'", $csp);
     }
 
@@ -87,7 +89,7 @@ class DarkModeAndSecurityTest extends TestCase
         $response->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     }
 
-    public function test_csp_nonce_matches_script_nonce_on_login_page(): void
+    public function test_csp_hash_allows_theme_script_on_login_page(): void
     {
         $response = $this->get('/login');
         $response->assertOk();
@@ -96,20 +98,17 @@ class DarkModeAndSecurityTest extends TestCase
         $this->assertCount(1, $cspHeaders, 'CSP header should appear exactly once');
 
         $csp = $cspHeaders[0];
-        preg_match("/script-src 'self' 'nonce-([A-Za-z0-9+\/=]+)'/", $csp, $cspMatches);
-        $this->assertNotEmpty($cspMatches[1], 'CSP header should contain a nonce');
-        $cspNonce = $cspMatches[1];
+        // Verify CSP contains the configured hash
+        $configuredHash = config('csp.theme_bootstrap_hash');
+        $this->assertStringContainsString("'{$configuredHash}'", $csp);
 
+        // Verify the script in HTML matches the configured script
         $content = $response->getContent();
-        preg_match_all('/nonce="([A-Za-z0-9+\/=]+)"/', $content, $htmlMatches);
-        $this->assertNotEmpty($htmlMatches[1], 'HTML should contain at least one script with nonce');
-
-        foreach ($htmlMatches[1] as $htmlNonce) {
-            $this->assertSame($cspNonce, $htmlNonce, 'Script nonce in HTML must match CSP header nonce');
-        }
+        $configuredScript = config('csp.theme_bootstrap_script');
+        $this->assertStringContainsString("<script>{$configuredScript}</script>", $content);
     }
 
-    public function test_csp_nonce_matches_script_nonce_on_admin_page(): void
+    public function test_csp_hash_allows_theme_script_on_admin_page(): void
     {
         $this->post('/login', [
             'username' => 'admin',
@@ -123,16 +122,13 @@ class DarkModeAndSecurityTest extends TestCase
         $this->assertCount(1, $cspHeaders, 'CSP header should appear exactly once');
 
         $csp = $cspHeaders[0];
-        preg_match("/script-src 'self' 'nonce-([A-Za-z0-9+\/=]+)'/", $csp, $cspMatches);
-        $this->assertNotEmpty($cspMatches[1], 'CSP header should contain a nonce');
-        $cspNonce = $cspMatches[1];
+        // Verify CSP contains the configured hash
+        $configuredHash = config('csp.theme_bootstrap_hash');
+        $this->assertStringContainsString("'{$configuredHash}'", $csp);
 
+        // Verify the script in HTML matches the configured script
         $content = $response->getContent();
-        preg_match_all('/nonce="([A-Za-z0-9+\/=]+)"/', $content, $htmlMatches);
-        $this->assertNotEmpty($htmlMatches[1], 'HTML should contain at least one script with nonce');
-
-        foreach ($htmlMatches[1] as $htmlNonce) {
-            $this->assertSame($cspNonce, $htmlNonce, 'Script nonce in HTML must match CSP header nonce');
-        }
+        $configuredScript = config('csp.theme_bootstrap_script');
+        $this->assertStringContainsString("<script>{$configuredScript}</script>", $content);
     }
 }

@@ -22,25 +22,21 @@ DirectoryIndex index.php
     RewriteRule ^ index.php [L]
 </IfModule>
 
-# Security headers - defense in depth alongside SecurityHeaders middleware
-# These directives handle cases where PHP headers alone aren't sufficient
+# Security headers - server-level fallback for when PHP headers don't persist
+# On Hostinger/LiteSpeed, "Header always set" in parent .htaccess overrides PHP.
+# Using "Header always set" here (child directory) overrides the parent.
 <IfModule mod_headers.c>
     # Remove X-Powered-By header that PHP adds by default.
-    # This is set both here AND in PHP (via header_remove) because:
-    # 1. PHP's header is sent before Laravel middleware runs in some configs
-    # 2. Apache/LiteSpeed may cache or add headers at the server level
     Header always unset X-Powered-By
     Header unset X-Powered-By
 
-    # Remove server-level CSP header set by Hostinger's "Force HTTPS" feature.
-    # Hostinger writes 'Header always set Content-Security-Policy "upgrade-insecure-requests"'
-    # to the parent public_html/.htaccess. The 'always set' directive replaces PHP's CSP.
-    # This child .htaccess merges after the parent, and PHP/FastCGI response headers
-    # are in the onsuccess table (not always), so 'always unset' drops only the
-    # server's header while preserving the app's CSP from SecurityHeaders middleware.
-    #
-    # If the app's CSP still doesn't come through after deploy, manually remove
-    # the CSP line from public_html/.htaccess or disable Hostinger's CSP option
-    # in hPanel. HTTPS redirection is already handled by the app.
-    Header always unset Content-Security-Policy
+    # Static CSP with SHA256 hash for the theme bootstrap inline script.
+    # This MUST match the policy in config/csp.php - keep them in sync!
+    # The hash allows the specific inline script that prevents theme flash.
+    # Using "always set" overrides Hostinger's "upgrade-insecure-requests" CSP.
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-LRZ8JO7eG8dpijYoBUnBHan3E0A8ASJ2dBebvvZLwjY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; upgrade-insecure-requests"
+
+    # HSTS - browsers ignore this over HTTP, so unconditional is safe.
+    # max-age=31536000 = 1 year, includeSubDomains protects all subdomains.
+    Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
 </IfModule>

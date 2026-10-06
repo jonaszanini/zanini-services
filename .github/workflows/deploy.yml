@@ -82,3 +82,40 @@ jobs:
           ssh ${SSH_ARGS} "${SSH_USER}@${SSH_HOST}" "export DEPLOY_ROOT='${DEPLOY_ROOT}'; bash -s" < .github/scripts/remote-laravel-deploy.sh
 
           echo "Deploy completed successfully."
+
+      - name: Verify security headers
+        continue-on-error: true
+        run: |
+          # Wait a few seconds for caches to clear
+          sleep 5
+
+          echo "Checking security headers on https://zaniniservices.space/login"
+          HEADERS=$(curl -sI --max-time 10 https://zaniniservices.space/login 2>/dev/null || echo "CURL_FAILED")
+
+          if echo "$HEADERS" | grep -qi "CURL_FAILED"; then
+            echo "::warning::Could not reach site to verify headers (curl timeout or error)"
+            exit 0
+          fi
+
+          MISSING=""
+
+          if ! echo "$HEADERS" | grep -qi "content-security-policy:"; then
+            MISSING="${MISSING}Content-Security-Policy "
+          fi
+
+          if ! echo "$HEADERS" | grep -qi "strict-transport-security:"; then
+            MISSING="${MISSING}Strict-Transport-Security "
+          fi
+
+          if echo "$HEADERS" | grep -qi "x-powered-by:"; then
+            MISSING="${MISSING}(X-Powered-By still present) "
+          fi
+
+          if [ -n "$MISSING" ]; then
+            echo "::warning::Missing or incorrect security headers: ${MISSING}"
+            echo "Headers received:"
+            echo "$HEADERS" | grep -iE "content-security|strict-transport|x-powered|x-frame" || true
+          else
+            echo "✓ All expected security headers are present"
+            echo "$HEADERS" | grep -iE "content-security|strict-transport|x-frame" || true
+          fi

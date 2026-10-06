@@ -13,25 +13,18 @@ use Illuminate\Http\Response;
  * XSS, etc.) and enforce HTTPS in production. The CSP is intentionally
  * restrictive since the admin UI uses only local assets (no CDN scripts).
  *
- * CSP nonces allow specific inline scripts (like the theme bootstrap) to
- * execute while blocking unauthorized inline scripts. The nonce is generated
- * once per request and available via app('csp-nonce') or the csp_nonce() helper.
+ * The CSP uses a static SHA256 hash for the theme bootstrap inline script,
+ * defined in config/csp.php. This allows the same CSP to be set in .htaccess
+ * (which overrides Hostinger's server-level CSP) and in PHP headers.
  *
- * Note: On Hostinger shared hosting (Apache/LiteSpeed), the server may add its
- * own headers. We use header_remove() and .htaccess directives to ensure our
- * headers take precedence. See public/.htaccess for the server-side config.
+ * Note: On Hostinger shared hosting (Apache/LiteSpeed), the server adds its
+ * own headers. We set the CSP in both .htaccess and PHP to ensure our policy
+ * takes precedence. See public/.htaccess and config/csp.php.
  */
 class SecurityHeaders
 {
     public function handle(Request $request, Closure $next)
     {
-        if (app()->bound('csp-nonce')) {
-            $nonce = app('csp-nonce');
-        } else {
-            $nonce = base64_encode(random_bytes(16));
-            app()->instance('csp-nonce', $nonce);
-        }
-
         /** @var Response $response */
         $response = $next($request);
 
@@ -51,8 +44,8 @@ class SecurityHeaders
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
         $response->headers->set('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
 
-        $csp = $this->buildContentSecurityPolicy($nonce);
-        $response->headers->set('Content-Security-Policy', $csp);
+        // Use the static CSP from config, which matches the .htaccess CSP
+        $response->headers->set('Content-Security-Policy', config('csp.policy'));
 
         // Laravel's headers->remove() only removes headers set by the framework.
         // PHP's own X-Powered-By header must be removed with header_remove().
@@ -91,22 +84,5 @@ class SecurityHeaders
         }
 
         return false;
-    }
-
-    protected function buildContentSecurityPolicy(string $nonce): string
-    {
-        return implode('; ', [
-            "default-src 'self'",
-            "script-src 'self' 'nonce-{$nonce}'",
-            "style-src 'self' 'unsafe-inline'",
-            "img-src 'self' data: blob:",
-            "font-src 'self'",
-            "connect-src 'self'",
-            "form-action 'self'",
-            "frame-ancestors 'none'",
-            "base-uri 'self'",
-            "object-src 'none'",
-            "upgrade-insecure-requests",
-        ]);
     }
 }

@@ -50,9 +50,11 @@ When adding new UI components:
 
 ## Security
 
-- Inline scripts must use CSP nonces: `<script nonce="{{ csp_nonce() }}">`
-- The CSP nonce is generated per-request by `SecurityHeaders` middleware
-- Don't add `'unsafe-inline'` to the script-src CSP directive
+- **No inline scripts allowed** except for the theme bootstrap script (which uses a SHA256 hash in the CSP).
+- The theme bootstrap script in `app.blade.php` and `login.blade.php` is static and must not be modified without updating the hash in `config/csp.php` and `public/.htaccess`.
+- All other JavaScript must go in `public/js/admin.js`.
+- Don't add `'unsafe-inline'` to the script-src CSP directive.
+- See `config/csp.php` for CSP configuration and hash management.
 
 ## Testing
 
