@@ -708,6 +708,16 @@ p {
   color: var(--admin-muted);
 }
 
+.admin-badge--owner {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.admin-badge--positive {
+  background: var(--admin-success-soft);
+  color: #166534;
+}
+
 /* ------------------------------------------------------------------ */
 /* Sub-app tab navigation (e.g. Moore Park)                            */
 /* ------------------------------------------------------------------ */
