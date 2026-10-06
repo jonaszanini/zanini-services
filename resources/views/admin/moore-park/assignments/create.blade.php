@@ -110,7 +110,7 @@
                     'name' => 'monthly_rent',
                     'id' => 'monthly_rent',
                     'value' => old('monthly_rent'),
-                    'extraAttributes' => 'data-monthly-rent',
+                    'dataAttribute' => 'monthly-rent',
                 ])
                 <div class="admin-form-help" data-long-term-rent-help>
                     Defaults to the room rate. For roommates, enter each person's share.
@@ -166,7 +166,7 @@
                         'name' => 'daily_rent',
                         'id' => 'daily_rent',
                         'value' => old('daily_rent'),
-                        'extraAttributes' => 'data-daily-rent',
+                        'dataAttribute' => 'daily-rent',
                     ])
                     <div class="admin-form-help">Move-out day is not billed — Aug 21 to Sep 3 is 13 nights.</div>
                     <div class="admin-form-help" data-daily-rent-preview></div>
@@ -181,7 +181,7 @@
                         'name' => 'period_rent',
                         'id' => 'period_rent',
                         'value' => old('period_rent'),
-                        'extraAttributes' => 'data-period-rent',
+                        'dataAttribute' => 'period-rent',
                     ])
                     <div class="admin-form-help">One charge covering the entire stay (not billed month by month).</div>
                     @error('period_rent')

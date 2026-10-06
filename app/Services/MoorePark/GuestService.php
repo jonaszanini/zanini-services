@@ -17,7 +17,7 @@ class GuestService
             'name' => ['required', 'string', 'max:190'],
             'email' => ['nullable', 'email', 'max:190'],
             'phone' => ['nullable', 'string', 'max:40'],
-            'photo_id' => ['nullable', 'image', 'max:8192'],
+            'photo_id' => ['nullable', 'image', 'mimes:jpeg,jpg,png,webp', 'max:8192'],
             'notes' => ['nullable', 'string', 'max:5000'],
         ];
     }
