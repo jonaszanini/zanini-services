@@ -21,8 +21,12 @@ class SecurityHeaders
 {
     public function handle(Request $request, Closure $next)
     {
-        $nonce = base64_encode(random_bytes(16));
-        app()->instance('csp-nonce', $nonce);
+        if (app()->bound('csp-nonce')) {
+            $nonce = app('csp-nonce');
+        } else {
+            $nonce = base64_encode(random_bytes(16));
+            app()->instance('csp-nonce', $nonce);
+        }
 
         /** @var Response $response */
         $response = $next($request);

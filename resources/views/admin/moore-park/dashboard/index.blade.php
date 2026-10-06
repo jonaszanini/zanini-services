@@ -209,7 +209,7 @@
                                                 </form>
                                             </details>
                                         @endunless
-                                        <form method="POST" action="{{ route('admin.moore-park.short-stays.destroy', $stay) }}" onsubmit="return confirm('Delete this short stay?');" style="display: inline;">
+                                        <form method="POST" action="{{ route('admin.moore-park.short-stays.destroy', $stay) }}" data-confirm="Delete this short stay?" style="display: inline;">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="mp-ledger-mark-paid mp-ledger-mark-paid--danger">Delete</button>

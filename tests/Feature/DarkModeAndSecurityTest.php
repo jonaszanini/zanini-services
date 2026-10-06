@@ -86,4 +86,53 @@ class DarkModeAndSecurityTest extends TestCase
         $response->assertHeader('X-Frame-Options', 'DENY');
         $response->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     }
+
+    public function test_csp_nonce_matches_script_nonce_on_login_page(): void
+    {
+        $response = $this->get('/login');
+        $response->assertOk();
+
+        $cspHeaders = $response->headers->all()['content-security-policy'] ?? [];
+        $this->assertCount(1, $cspHeaders, 'CSP header should appear exactly once');
+
+        $csp = $cspHeaders[0];
+        preg_match("/script-src 'self' 'nonce-([A-Za-z0-9+\/=]+)'/", $csp, $cspMatches);
+        $this->assertNotEmpty($cspMatches[1], 'CSP header should contain a nonce');
+        $cspNonce = $cspMatches[1];
+
+        $content = $response->getContent();
+        preg_match_all('/nonce="([A-Za-z0-9+\/=]+)"/', $content, $htmlMatches);
+        $this->assertNotEmpty($htmlMatches[1], 'HTML should contain at least one script with nonce');
+
+        foreach ($htmlMatches[1] as $htmlNonce) {
+            $this->assertSame($cspNonce, $htmlNonce, 'Script nonce in HTML must match CSP header nonce');
+        }
+    }
+
+    public function test_csp_nonce_matches_script_nonce_on_admin_page(): void
+    {
+        $this->post('/login', [
+            'username' => 'admin',
+            'password' => 'password',
+        ]);
+
+        $response = $this->get('/admin/dashboard');
+        $response->assertOk();
+
+        $cspHeaders = $response->headers->all()['content-security-policy'] ?? [];
+        $this->assertCount(1, $cspHeaders, 'CSP header should appear exactly once');
+
+        $csp = $cspHeaders[0];
+        preg_match("/script-src 'self' 'nonce-([A-Za-z0-9+\/=]+)'/", $csp, $cspMatches);
+        $this->assertNotEmpty($cspMatches[1], 'CSP header should contain a nonce');
+        $cspNonce = $cspMatches[1];
+
+        $content = $response->getContent();
+        preg_match_all('/nonce="([A-Za-z0-9+\/=]+)"/', $content, $htmlMatches);
+        $this->assertNotEmpty($htmlMatches[1], 'HTML should contain at least one script with nonce');
+
+        foreach ($htmlMatches[1] as $htmlNonce) {
+            $this->assertSame($cspNonce, $htmlNonce, 'Script nonce in HTML must match CSP header nonce');
+        }
+    }
 }

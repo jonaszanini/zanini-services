@@ -101,14 +101,14 @@
                                                 </form>
                                             @else
                                                 @if ($room->hasPaymentHistory())
-                                                    <form method="POST" action="{{ route('admin.moore-park.rooms.archive', $room) }}" onsubmit="return confirm('Archive this room? It has payment history.');">
+                                                    <form method="POST" action="{{ route('admin.moore-park.rooms.archive', $room) }}" data-confirm="Archive this room? It has payment history.">
                                                         @csrf
                                                         <button type="submit" class="admin-btn admin-btn--ghost admin-btn--sm">
                                                             Archive
                                                         </button>
                                                     </form>
                                                 @else
-                                                    <form method="POST" action="{{ route('admin.moore-park.rooms.destroy', $room) }}" onsubmit="return confirm('Delete this room?');">
+                                                    <form method="POST" action="{{ route('admin.moore-park.rooms.destroy', $room) }}" data-confirm="Delete this room?">
                                                         @csrf
                                                         @method('DELETE')
                                                         <button type="submit" class="admin-btn admin-btn--danger admin-btn--sm">

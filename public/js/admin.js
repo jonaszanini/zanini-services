@@ -667,6 +667,52 @@
     });
   }
 
+  function initConfirmForms() {
+    document.querySelectorAll("[data-confirm]").forEach(function (form) {
+      form.addEventListener("submit", function (e) {
+        var message = form.getAttribute("data-confirm");
+        if (message && !confirm(message)) {
+          e.preventDefault();
+        }
+      });
+    });
+  }
+
+  function initExpenseFormToggles() {
+    document.querySelectorAll("[data-toggle-expense-fields]").forEach(function (select) {
+      var form = select.closest("form");
+      if (!form) return;
+
+      var paidDateGroup = form.querySelector("[id$='_paid_date_group']");
+      var paymentMethodGroup = form.querySelector("[id$='_payment_method_group']");
+
+      function toggle() {
+        var isPaid = select.value === "paid";
+        if (paidDateGroup) paidDateGroup.style.display = isPaid ? "" : "none";
+        if (paymentMethodGroup) paymentMethodGroup.style.display = isPaid ? "" : "none";
+      }
+
+      select.addEventListener("change", toggle);
+      toggle();
+    });
+
+    document.querySelectorAll("[data-toggle-owner-cost]").forEach(function (checkbox) {
+      var form = checkbox.closest("form");
+      if (!form) return;
+
+      var ownerContributionGroup = form.querySelector("[id$='_owner_contribution_group']");
+
+      function toggle() {
+        if (ownerContributionGroup) {
+          ownerContributionGroup.style.display = checkbox.checked ? "" : "none";
+        }
+      }
+
+      checkbox.addEventListener("change", toggle);
+      toggle();
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     initThemeToggle();
     initSidebarToggle();
@@ -675,5 +721,7 @@
     initModals();
     initAssignmentPricingForm();
     initDetailsClose();
+    initConfirmForms();
+    initExpenseFormToggles();
   });
 })();

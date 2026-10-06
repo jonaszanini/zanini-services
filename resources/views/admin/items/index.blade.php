@@ -58,7 +58,7 @@
                                     <a href="{{ route('admin.items.edit', $item) }}" class="admin-btn admin-btn--ghost admin-btn--sm">
                                         Edit
                                     </a>
-                                    <form method="POST" action="{{ route('admin.items.destroy', $item) }}" onsubmit="return confirm('Delete this item?');">
+                                    <form method="POST" action="{{ route('admin.items.destroy', $item) }}" data-confirm="Delete this item?">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="admin-btn admin-btn--danger admin-btn--sm">
