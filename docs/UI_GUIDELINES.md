@@ -64,9 +64,11 @@ All interactive controls (`.admin-btn`, `.admin-input`, `.admin-select`,
 | `.admin-pagination` | Pagination links (see `resources/views/pagination/admin.blade.php`) |
 | `.sr-only` | Visually hidden, screen-reader-only labels |
 | `.admin-stat-grid`, `.admin-stat`, `.admin-stat__label`, `.admin-stat__value`, `--positive`/`--negative`, `.admin-stat__sub` | Dashboard KPI cards (2-col mobile, 4-col ≥640px) — see Moore Park dashboard |
-| `.admin-month-nav`, `.admin-month-nav__label` | Prev/Next month switcher header |
+| `.admin-month-nav`, `.admin-month-nav__label`, `.admin-month-nav__init`, `.mp-initialize-month` | Prev/Next month switcher; initialize-month action sits on a second row |
 | `.mp-subnav`, `.mp-subnav__link`, `.is-active` | Horizontal-scroll tab navigation for a sub-app's own screens (Dashboard/Rooms/Guests/Ledger/Settings) |
 | `.admin-fab-group`, `.admin-fab`, `.admin-fab--secondary` | Fixed bottom-right floating action buttons (quick-add actions on the Ledger) |
+| `.admin-modal`, `__backdrop`, `__dialog`, `__header`, `__title`, `__close`, `__body` | Overlay dialogs opened by `[data-modal-open]`; see `x-admin-modal` |
+| `.mp-ledger-table`, `.mp-ledger-row--*`, `.mp-ledger-status`, `.mp-ledger-status__meta`, `.mp-ledger-mark-paid` | Compact ledger rows; payment method/date sits on one line in front of the status badge |
 | `.admin-badge--paid`/`--pending`/`--held`/`--applied`/`--refunded`/`--occupied`/`--vacant`/`--ended` | Extra status badge colors beyond active/archived |
 
 ## Layout structure

@@ -47,4 +47,16 @@ return [
 
     'cron_token' => env('CRON_HTTP_TOKEN'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | USD → CAD fallback rate
+    |--------------------------------------------------------------------------
+    |
+    | Used when the live Bank of Canada / Frankfurter feed cannot be reached.
+    | Airbnb stays quoted in USD are converted to CAD at this rate in that case.
+    |
+    */
+
+    'usd_cad_rate' => (float) env('USD_CAD_RATE', 1.38),
+
 ];

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\MoorePark;
 
+use App\Models\MoorePark\Assignment;
 use App\Models\MoorePark\Transaction;
 use Tests\IntegrationTestCase;
 use Tests\Support\ActsAsAdmin;
@@ -23,7 +24,12 @@ class DashboardTest extends IntegrationTestCase
             ->assertSee('Moore Park')
             ->assertSee('Net Balance')
             ->assertSee('Whitney')
-            ->assertSee('Jonas');
+            ->assertSee('Jonas')
+            ->assertSee('+ Expense')
+            ->assertSee('+ Refund')
+            ->assertSee('+ Partner Draw')
+            ->assertSee('Log a Partner Distribution')
+            ->assertSee('All types');
     }
 
     public function test_admin_can_log_a_partner_distribution(): void
@@ -56,5 +62,30 @@ class DashboardTest extends IntegrationTestCase
                 'amount' => 0,
             ])
             ->assertSessionHasErrors('amount');
+    }
+
+    public function test_dashboard_creates_missing_daily_rent_for_an_ended_stay(): void
+    {
+        $assignment = Assignment::factory()->create([
+            'rent_pricing_mode' => Assignment::PRICING_DAILY,
+            'daily_rent' => 30,
+            'start_date' => '2026-08-21',
+            'end_date' => '2026-09-03',
+            'is_long_term' => false,
+            'status' => Assignment::STATUS_ENDED,
+        ]);
+
+        $this->actingAsAdmin()
+            ->get(route('admin.moore-park.dashboard', ['month' => '2026-08-01']))
+            ->assertOk()
+            ->assertSee($assignment->guest->name)
+            ->assertSee('330.00');
+
+        $this->assertDatabaseHas('MoorePark_Transactions', [
+            'assignment_id' => $assignment->id,
+            'type' => Transaction::TYPE_RENT_INCOME,
+            'amount' => 330,
+            'month' => '2026-08-01',
+        ]);
     }
 }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\MoorePark;
 
 use App\Http\Controllers\Controller;
 use App\Models\MoorePark\Guest;
+use App\Services\MoorePark\AssignmentService;
 use App\Services\MoorePark\GuestService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -11,16 +12,20 @@ use Illuminate\View\View;
 
 class GuestController extends Controller
 {
-    public function __construct(protected GuestService $guests)
-    {
+    public function __construct(
+        protected GuestService $guests,
+        protected AssignmentService $assignments
+    ) {
     }
 
     public function index(Request $request): View
     {
+        $this->assignments->expireCompletedStays();
+
         $search = trim((string) $request->query('search'));
 
         $query = Guest::query()->with(['assignments' => function ($q) {
-            $q->where('status', \App\Models\MoorePark\Assignment::STATUS_ACTIVE)->with('room');
+            $q->currentlyOccupying()->with('room');
         }])->orderBy('name');
 
         if ($search !== '') {

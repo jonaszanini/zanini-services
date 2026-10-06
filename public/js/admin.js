@@ -206,9 +206,449 @@
     },
   };
 
+  function initModals() {
+    var openModal = null;
+
+    function open(modal) {
+      if (!modal) {
+        return;
+      }
+
+      close();
+      openModal = modal;
+      modal.classList.add("is-open");
+      document.body.style.overflow = "hidden";
+
+      var firstField = modal.querySelector("input:not([type='hidden']), select, textarea, button:not([data-modal-close])");
+      if (firstField) {
+        firstField.focus();
+      }
+    }
+
+    function close() {
+      if (!openModal) {
+        return;
+      }
+
+      openModal.classList.remove("is-open");
+      document.body.style.overflow = "";
+      openModal = null;
+    }
+
+    document.querySelectorAll("[data-modal-open]").forEach(function (trigger) {
+      trigger.addEventListener("click", function () {
+        open(document.getElementById(trigger.getAttribute("data-modal-open")));
+      });
+    });
+
+    document.querySelectorAll("[data-modal]").forEach(function (modal) {
+      modal.querySelectorAll("[data-modal-close]").forEach(function (el) {
+        el.addEventListener("click", close);
+      });
+    });
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && openModal) {
+        close();
+      }
+    });
+
+    var preload = document.querySelector("[data-modal-open-on-load]");
+    if (preload) {
+      open(preload);
+    }
+  }
+
+  function nightsBetween(start, end) {
+    if (!start || !end) {
+      return 0;
+    }
+
+    var from = new Date(start + "T00:00:00");
+    var to = new Date(end + "T00:00:00");
+
+    if (isNaN(from.getTime()) || isNaN(to.getTime())) {
+      return 0;
+    }
+
+    var diff = Math.round((to - from) / 86400000);
+
+    if (diff > 0) {
+      return diff;
+    }
+
+    return diff === 0 ? 1 : 0;
+  }
+
+  function initAssignmentPricingForm() {
+    var form = document.getElementById("assignment-form");
+
+    if (!form) {
+      return;
+    }
+
+    var longTerm = form.querySelector("[data-long-term]");
+    var roomSelect = form.querySelector("[data-rooms]");
+    var shortTermPricing = form.querySelector("[data-short-term-pricing]");
+    var monthlyGroup = form.querySelector("[data-monthly-rent-group]");
+    var periodGroup = form.querySelector("[data-period-rent-group]");
+    var dailyGroup = form.querySelector("[data-daily-rent-group]");
+    var monthlyInput = form.querySelector("[data-monthly-rent]");
+    var periodInput = form.querySelector("[data-period-rent]");
+    var dailyInput = form.querySelector("[data-daily-rent]");
+    var endDateInput = form.querySelector("#end_date");
+    var startDateInput = form.querySelector("#start_date");
+    var pricingModes = form.querySelectorAll("[data-pricing-mode]");
+    var longTermHelp = form.querySelector("[data-long-term-rent-help]");
+    var shortTermHelp = form.querySelector("[data-short-term-rent-help]");
+    var dailyPreview = form.querySelector("[data-daily-rent-preview]");
+    var guestSelect = form.querySelector("[data-guest-select]");
+    var airbnbNameGroup = form.querySelector("[data-airbnb-name-group]");
+    var airbnbNameInput = form.querySelector("[data-airbnb-guest-name]");
+    var regularGuestHelp = form.querySelector("[data-regular-guest-help]");
+    var currencyGroup = form.querySelector("[data-amount-currency-group]");
+    var currencyRadios = form.querySelectorAll("[data-amount-currency]");
+    var currencyLabels = form.querySelectorAll("[data-currency-label]");
+    var usdPreview = form.querySelector("[data-usd-conversion-preview]");
+    var usdCadRate = parseFloat(form.getAttribute("data-usd-cad-rate") || "1.38") || 1.38;
+
+    function startDateValue() {
+      if (startDateInput && startDateInput.value) {
+        return startDateInput.value;
+      }
+
+      return form.getAttribute("data-start-date") || "";
+    }
+
+    function selectedRoomRent() {
+      if (!roomSelect) {
+        return "";
+      }
+
+      var option = roomSelect.options[roomSelect.selectedIndex];
+
+      return option ? option.getAttribute("data-rent") : "";
+    }
+
+    function syncMonthlyDefault() {
+      if (!monthlyInput || !roomSelect) {
+        return;
+      }
+
+      var current = window.AdminCurrency
+        ? window.AdminCurrency.getValue(monthlyInput)
+        : monthlyInput.value;
+
+      if (!current || current === "0.00") {
+        if (window.AdminCurrency) {
+          window.AdminCurrency.setValue(monthlyInput, selectedRoomRent());
+        } else {
+          monthlyInput.value = selectedRoomRent();
+        }
+      }
+    }
+
+    function selectedPricingMode() {
+      var checked = form.querySelector("[data-pricing-mode]:checked");
+
+      return checked ? checked.value : "monthly";
+    }
+
+    function isAirbnb() {
+      return !!(guestSelect && guestSelect.value === "airbnb");
+    }
+
+    function selectedCurrency() {
+      if (!isAirbnb()) {
+        return "CAD";
+      }
+
+      var checked = form.querySelector("[data-amount-currency]:checked");
+
+      return checked ? checked.value : "CAD";
+    }
+
+    function amountValue(input) {
+      if (!input) {
+        return 0;
+      }
+
+      if (window.AdminCurrency) {
+        return parseFloat(window.AdminCurrency.getValue(input) || "0");
+      }
+
+      return parseFloat(input.value || "0");
+    }
+
+    function toCad(amount) {
+      if (selectedCurrency() !== "USD" || !amount) {
+        return amount;
+      }
+
+      return Math.round(amount * usdCadRate * 100) / 100;
+    }
+
+    function quotedAmount() {
+      var mode = selectedPricingMode();
+
+      if (mode === "daily") {
+        return amountValue(dailyInput);
+      }
+
+      if (mode === "whole_period") {
+        return amountValue(periodInput);
+      }
+
+      return amountValue(monthlyInput);
+    }
+
+    function updateCurrencyUi() {
+      var currency = selectedCurrency();
+
+      currencyLabels.forEach(function (el) {
+        el.textContent = currency;
+      });
+
+      if (!usdPreview) {
+        return;
+      }
+
+      if (!isAirbnb() || currency !== "USD") {
+        usdPreview.textContent = "";
+        return;
+      }
+
+      var quoted = quotedAmount();
+
+      if (!quoted) {
+        usdPreview.textContent = "USD is converted to CAD at " + usdCadRate.toFixed(4) + ".";
+        return;
+      }
+
+      usdPreview.textContent =
+        "USD $" +
+        quoted.toFixed(2) +
+        " → CAD $" +
+        toCad(quoted).toFixed(2) +
+        " (rate " +
+        usdCadRate.toFixed(4) +
+        ")";
+    }
+
+    function setRequired(input, on) {
+      if (!input) {
+        return;
+      }
+
+      if (on) {
+        input.setAttribute("required", "required");
+      } else {
+        input.removeAttribute("required");
+      }
+    }
+
+    function updateDailyPreview() {
+      if (!dailyPreview) {
+        return;
+      }
+
+      var nights = nightsBetween(startDateValue(), endDateInput ? endDateInput.value : "");
+      var rate = amountValue(dailyInput);
+
+      if (!nights || !rate) {
+        dailyPreview.textContent = "";
+        return;
+      }
+
+      var currency = selectedCurrency();
+      var total = Math.round(nights * rate * 100) / 100;
+      var text =
+        nights +
+        " " +
+        (nights === 1 ? "night" : "nights") +
+        " × $" +
+        rate.toFixed(2) +
+        " " +
+        currency +
+        " = $" +
+        total.toFixed(2) +
+        " " +
+        currency;
+
+      if (currency === "USD") {
+        text += " → CAD $" + toCad(total).toFixed(2);
+      }
+
+      dailyPreview.textContent = text;
+    }
+
+    function refreshAirbnb() {
+      var airbnb = isAirbnb();
+
+      if (airbnbNameGroup) {
+        airbnbNameGroup.hidden = !airbnb;
+      }
+
+      if (regularGuestHelp) {
+        regularGuestHelp.hidden = airbnb;
+      }
+
+      if (currencyGroup) {
+        currencyGroup.hidden = !airbnb;
+      }
+
+      currencyRadios.forEach(function (el) {
+        el.disabled = !airbnb;
+        if (!airbnb && el.value === "CAD") {
+          el.checked = true;
+        }
+      });
+
+      setRequired(airbnbNameInput, airbnb);
+      updateCurrencyUi();
+    }
+
+    function refresh() {
+      var isLongTerm = !!(longTerm && longTerm.checked);
+
+      if (shortTermPricing) {
+        shortTermPricing.hidden = isLongTerm;
+      }
+
+      if (longTermHelp) {
+        longTermHelp.hidden = !isLongTerm;
+      }
+
+      if (shortTermHelp) {
+        shortTermHelp.hidden = isLongTerm;
+      }
+
+      if (isLongTerm) {
+        setRequired(endDateInput, false);
+        if (monthlyGroup) {
+          monthlyGroup.hidden = false;
+        }
+        setRequired(monthlyInput, false);
+        setRequired(periodInput, false);
+        setRequired(dailyInput, false);
+        syncMonthlyDefault();
+        refreshAirbnb();
+        return;
+      }
+
+      setRequired(endDateInput, true);
+      syncMonthlyDefault();
+
+      var mode = selectedPricingMode();
+
+      if (monthlyGroup) {
+        monthlyGroup.hidden = mode !== "monthly";
+      }
+
+      if (periodGroup) {
+        periodGroup.hidden = mode !== "whole_period";
+      }
+
+      if (dailyGroup) {
+        dailyGroup.hidden = mode !== "daily";
+      }
+
+      setRequired(monthlyInput, mode === "monthly");
+      setRequired(periodInput, mode === "whole_period");
+      setRequired(dailyInput, mode === "daily");
+      updateDailyPreview();
+      refreshAirbnb();
+    }
+
+    if (guestSelect) {
+      guestSelect.addEventListener("change", function () {
+        if (isAirbnb() && longTerm && longTerm.checked) {
+          longTerm.checked = false;
+        }
+
+        refresh();
+      });
+    }
+
+    currencyRadios.forEach(function (el) {
+      el.addEventListener("change", function () {
+        updateDailyPreview();
+        updateCurrencyUi();
+      });
+    });
+
+    if (monthlyInput) {
+      monthlyInput.addEventListener("input", updateCurrencyUi);
+      monthlyInput.addEventListener("blur", updateCurrencyUi);
+    }
+
+    if (periodInput) {
+      periodInput.addEventListener("input", updateCurrencyUi);
+      periodInput.addEventListener("blur", updateCurrencyUi);
+    }
+
+    if (longTerm) {
+      longTerm.addEventListener("change", refresh);
+    }
+
+    if (roomSelect) {
+      roomSelect.addEventListener("change", function () {
+        if (monthlyInput) {
+          if (window.AdminCurrency) {
+            window.AdminCurrency.setValue(monthlyInput, selectedRoomRent());
+          } else {
+            monthlyInput.value = selectedRoomRent();
+          }
+        }
+
+        refresh();
+      });
+    }
+
+    pricingModes.forEach(function (el) {
+      el.addEventListener("change", refresh);
+    });
+
+    if (startDateInput) {
+      startDateInput.addEventListener("change", updateDailyPreview);
+    }
+
+    if (endDateInput) {
+      endDateInput.addEventListener("change", updateDailyPreview);
+    }
+
+    if (dailyInput) {
+      dailyInput.addEventListener("input", function () {
+        updateDailyPreview();
+        updateCurrencyUi();
+      });
+      dailyInput.addEventListener("blur", function () {
+        updateDailyPreview();
+        updateCurrencyUi();
+      });
+    }
+
+    refresh();
+  }
+
+  function initDetailsClose() {
+    document.querySelectorAll("[data-details-close]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var details = btn.closest("details");
+
+        if (details) {
+          details.open = false;
+        }
+      });
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     initSidebarToggle();
     initPasswordToggles();
     initCurrencyMasks();
+    initModals();
+    initAssignmentPricingForm();
+    initDetailsClose();
   });
 })();

@@ -12,7 +12,7 @@
     <label class="admin-checkbox">
         <input type="hidden" name="is_variable_amount" value="0">
         <input type="checkbox" name="is_variable_amount" value="1" id="is_variable_amount" data-variable-amount @checked(old('is_variable_amount', $utility->is_variable_amount))>
-        Amount varies each month (enter manually on the Ledger)
+        Amount varies each month (enter manually on the Dashboard)
     </label>
     <div class="admin-form-help">A pending line is still created every month; you fill in the bill amount when you know it.</div>
 </div>

@@ -4,17 +4,50 @@ namespace App\Services\MoorePark;
 
 use App\Models\MoorePark\Assignment;
 use App\Models\MoorePark\Deposit;
+use App\Models\MoorePark\Guest;
 use App\Models\MoorePark\Room;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class AssignmentService
 {
+    public function __construct(
+        protected MonthlyInitializationService $monthlyInitialization,
+        protected ExchangeRateService $exchangeRates
+    ) {
+    }
+
     public static function creationValidationRules(): array
     {
         return [
             'room_id' => ['required', 'exists:MoorePark_Rooms,id'],
-            'guest_id' => ['required', 'exists:MoorePark_Guests,id'],
+            'guest_id' => [
+                'required',
+                function ($attribute, $value, $fail) {
+                    if ((string) $value === Guest::AIRBNB_SELECT_VALUE) {
+                        return;
+                    }
+
+                    if (! Guest::where('id', $value)->exists()) {
+                        $fail('Please select a guest.');
+                    }
+                },
+            ],
+            'airbnb_guest_name' => [
+                'exclude_unless:guest_id,'.Guest::AIRBNB_SELECT_VALUE,
+                'nullable',
+                'string',
+                'max:190',
+                Rule::requiredIf(function () {
+                    return (string) request('guest_id') === Guest::AIRBNB_SELECT_VALUE;
+                }),
+            ],
+            'amount_currency' => [
+                'exclude_unless:guest_id,'.Guest::AIRBNB_SELECT_VALUE,
+                'nullable',
+                'string',
+                Rule::in(['CAD', 'USD']),
+            ],
             'start_date' => ['required', 'date'],
             'is_long_term' => ['nullable', 'boolean'],
             'end_date' => [
@@ -25,8 +58,8 @@ class AssignmentService
                     $isLongTerm = filter_var(request('is_long_term'), FILTER_VALIDATE_BOOLEAN);
                     $mode = request('rent_pricing_mode', Assignment::PRICING_MONTHLY);
 
-                    // Short-term stays need an end date; whole-period pricing always needs one.
-                    return (! $isLongTerm) || $mode === Assignment::PRICING_WHOLE_PERIOD;
+                    // Short-term stays need an end date; daily and whole-period pricing always need one.
+                    return (! $isLongTerm) || $mode === Assignment::PRICING_WHOLE_PERIOD || $mode === Assignment::PRICING_DAILY;
                 }),
             ],
             'rent_pricing_mode' => [
@@ -36,7 +69,7 @@ class AssignmentService
                 'in:'.implode(',', Assignment::PRICING_MODES),
             ],
             // Monthly rent applies to long-term stays and short-term monthly
-            // pricing. Whole-period short-term uses period_rent instead.
+            // pricing. Whole-period uses period_rent; daily uses daily_rent.
             // Long-term may post 0.00 from an untouched CAD mask — treat that
             // as "use room default" by excluding empty/zero values.
             'monthly_rent' => [
@@ -44,7 +77,7 @@ class AssignmentService
                     $isLongTerm = filter_var(request('is_long_term'), FILTER_VALIDATE_BOOLEAN);
                     $mode = request('rent_pricing_mode', Assignment::PRICING_MONTHLY);
 
-                    if ((! $isLongTerm) && $mode === Assignment::PRICING_WHOLE_PERIOD) {
+                    if ((! $isLongTerm) && in_array($mode, [Assignment::PRICING_WHOLE_PERIOD, Assignment::PRICING_DAILY], true)) {
                         return true;
                     }
 
@@ -81,6 +114,20 @@ class AssignmentService
                     return (! $isLongTerm) && $mode === Assignment::PRICING_WHOLE_PERIOD;
                 }),
             ],
+            'daily_rent' => [
+                'exclude_if:is_long_term,1',
+                'exclude_unless:rent_pricing_mode,'.Assignment::PRICING_DAILY,
+                'nullable',
+                'numeric',
+                'min:0.01',
+                'max:99999.99',
+                Rule::requiredIf(function () {
+                    $isLongTerm = filter_var(request('is_long_term'), FILTER_VALIDATE_BOOLEAN);
+                    $mode = request('rent_pricing_mode');
+
+                    return (! $isLongTerm) && $mode === Assignment::PRICING_DAILY;
+                }),
+            ],
             'paid_last_month_upfront' => ['nullable', 'boolean'],
             'deposit_amount' => ['nullable', 'numeric', 'min:0.01', 'max:99999.99'],
         ];
@@ -89,13 +136,16 @@ class AssignmentService
     public static function updateValidationRules(): array
     {
         $rules = self::creationValidationRules();
-        unset($rules['room_id'], $rules['guest_id'], $rules['start_date']);
+        unset($rules['room_id'], $rules['guest_id'], $rules['start_date'], $rules['airbnb_guest_name'], $rules['amount_currency']);
 
         return $rules;
     }
 
     public function create(array $data): Assignment
     {
+        $data = $this->convertQuotedAmountsToCad($data);
+        $data = $this->resolveAirbnbGuest($data);
+
         $room = Room::findOrFail($data['room_id']);
         $isLongTerm = (bool) ($data['is_long_term'] ?? false);
         $paidUpfront = (bool) ($data['paid_last_month_upfront'] ?? false);
@@ -112,7 +162,11 @@ class AssignmentService
                 'monthly_rent' => $pricing['monthly_rent'],
                 'rent_pricing_mode' => $pricing['rent_pricing_mode'],
                 'period_rent' => $pricing['period_rent'],
-                'status' => Assignment::STATUS_ACTIVE,
+                'daily_rent' => $pricing['daily_rent'],
+                'status' => Assignment::stayHasAlreadyEnded(
+                    $data['start_date'],
+                    $isLongTerm ? null : ($data['end_date'] ?? null)
+                ) ? Assignment::STATUS_ENDED : Assignment::STATUS_ACTIVE,
             ]);
 
             if ($paidUpfront) {
@@ -122,6 +176,8 @@ class AssignmentService
                     'status' => Deposit::STATUS_HELD,
                 ]);
             }
+
+            $this->billShortTermStay($assignment);
 
             return $assignment;
         });
@@ -134,14 +190,22 @@ class AssignmentService
         $pricing = $this->resolvePricing($data, $assignment->room, $isLongTerm, $assignment);
 
         return DB::transaction(function () use ($assignment, $data, $isLongTerm, $paidUpfront, $pricing) {
-            $assignment->update([
-                'end_date' => $isLongTerm ? null : ($data['end_date'] ?? null),
+            $endDate = $isLongTerm ? null : ($data['end_date'] ?? null);
+            $updates = [
+                'end_date' => $endDate,
                 'is_long_term' => $isLongTerm,
                 'paid_last_month_upfront' => $paidUpfront,
                 'monthly_rent' => $pricing['monthly_rent'],
                 'rent_pricing_mode' => $pricing['rent_pricing_mode'],
                 'period_rent' => $pricing['period_rent'],
-            ]);
+                'daily_rent' => $pricing['daily_rent'],
+            ];
+
+            if (Assignment::stayHasAlreadyEnded($assignment->start_date, $endDate)) {
+                $updates['status'] = Assignment::STATUS_ENDED;
+            }
+
+            $assignment->update($updates);
 
             $deposit = $assignment->deposit;
 
@@ -155,8 +219,21 @@ class AssignmentService
                 $deposit->update(['amount' => $data['deposit_amount']]);
             }
 
+            $this->billShortTermStay($assignment->fresh());
+
             return $assignment;
         });
+    }
+
+    /**
+     * Mark active assignments as ended once their move-out date has passed,
+     * so rooms show vacant without a manual End Assignment click.
+     */
+    public function expireCompletedStays($on = null): int
+    {
+        return Assignment::query()->dueToEnd($on)->update([
+            'status' => Assignment::STATUS_ENDED,
+        ]);
     }
 
     /**
@@ -184,12 +261,60 @@ class AssignmentService
         });
     }
 
+    protected function resolveAirbnbGuest(array $data): array
+    {
+        if ((string) ($data['guest_id'] ?? '') !== Guest::AIRBNB_SELECT_VALUE) {
+            return $data;
+        }
+
+        $guest = Guest::create([
+            'name' => trim((string) ($data['airbnb_guest_name'] ?? '')),
+            'source' => Guest::SOURCE_AIRBNB,
+        ]);
+
+        $data['guest_id'] = $guest->id;
+
+        return $data;
+    }
+
+    protected function convertQuotedAmountsToCad(array $data): array
+    {
+        if ((string) ($data['guest_id'] ?? '') !== Guest::AIRBNB_SELECT_VALUE) {
+            return $data;
+        }
+
+        $currency = strtoupper((string) ($data['amount_currency'] ?? 'CAD'));
+
+        if ($currency !== 'USD') {
+            return $data;
+        }
+
+        $rate = $this->exchangeRates->usdToCad();
+
+        foreach (['monthly_rent', 'daily_rent', 'period_rent', 'deposit_amount'] as $field) {
+            if (! array_key_exists($field, $data) || $data[$field] === null || $data[$field] === '') {
+                continue;
+            }
+
+            $data[$field] = round((float) $data[$field] * $rate, 2);
+        }
+
+        return $data;
+    }
+
+    protected function billShortTermStay(Assignment $assignment): void
+    {
+        if ($assignment->isDailyPricing() || $assignment->isWholePeriodPricing()) {
+            $this->monthlyInitialization->ensureRentForAssignment($assignment);
+        }
+    }
+
     /**
      * Long-term stays use a monthly rate (room default, or a custom share for
-     * roommates). Short-term stays use either a custom monthly rate or a flat
-     * period total.
+     * roommates). Short-term stays use a custom monthly rate, a per-night
+     * rate, or a flat period total.
      *
-     * @return array{rent_pricing_mode: string, monthly_rent: float, period_rent: float|null}
+     * @return array{rent_pricing_mode: string, monthly_rent: float, period_rent: float|null, daily_rent: float|null}
      */
     protected function resolvePricing(array $data, Room $room, bool $isLongTerm, ?Assignment $existing = null): array
     {
@@ -198,19 +323,32 @@ class AssignmentService
                 'rent_pricing_mode' => Assignment::PRICING_MONTHLY,
                 'monthly_rent' => $this->resolveMonthlyRent($data, $room, $existing),
                 'period_rent' => null,
+                'daily_rent' => null,
             ];
         }
 
         $mode = $data['rent_pricing_mode'] ?? Assignment::PRICING_MONTHLY;
+        $monthlySnapshot = (float) ($existing?->monthly_rent ?? $room->rent_amount);
 
         if ($mode === Assignment::PRICING_WHOLE_PERIOD) {
             $periodRent = (float) ($data['period_rent'] ?? $existing?->period_rent ?? 0);
 
             return [
                 'rent_pricing_mode' => Assignment::PRICING_WHOLE_PERIOD,
-                // Keep a monthly snapshot for deposit defaults / display fallbacks.
-                'monthly_rent' => (float) ($existing?->monthly_rent ?? $room->rent_amount),
+                'monthly_rent' => $monthlySnapshot,
                 'period_rent' => $periodRent,
+                'daily_rent' => null,
+            ];
+        }
+
+        if ($mode === Assignment::PRICING_DAILY) {
+            $dailyRent = (float) ($data['daily_rent'] ?? $existing?->daily_rent ?? 0);
+
+            return [
+                'rent_pricing_mode' => Assignment::PRICING_DAILY,
+                'monthly_rent' => $monthlySnapshot,
+                'period_rent' => null,
+                'daily_rent' => $dailyRent,
             ];
         }
 
@@ -218,6 +356,7 @@ class AssignmentService
             'rent_pricing_mode' => Assignment::PRICING_MONTHLY,
             'monthly_rent' => $this->resolveMonthlyRent($data, $room, $existing),
             'period_rent' => null,
+            'daily_rent' => null,
         ];
     }
 

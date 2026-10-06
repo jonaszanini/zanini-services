@@ -10,9 +10,7 @@ alwaysApply: false
 
 - Domain: **zaniniservices.space** (Hostinger shared hosting).
 - Deploy root on the server (set in `.github/workflows/deploy.yml` as
-  `DEPLOY_ROOT`): `/home/<hostinger-username>/domains/zaniniservices.space/public_html`.
-  Replace `<hostinger-username>` with the real cPanel/hPanel username once
-  known — it is **not** `zaniniservices.space` itself.
+  `DEPLOY_ROOT`): `/home/u372714627/domains/zaniniservices.space/public_html`.
 - The whole Laravel app (not just `public/`) is rsynced into that folder.
   In Hostinger's hPanel, the domain's **Document Root must be pointed at
   `public_html/public`** (not `public_html`) so Laravel's front controller
@@ -39,7 +37,7 @@ alwaysApply: false
 manual/debug use)
 
 ```bash
-cd /home/<hostinger-username>/domains/zaniniservices.space/public_html
+cd /home/u372714627/domains/zaniniservices.space/public_html
 php artisan config:clear && php artisan cache:clear
 php artisan view:clear
 composer install --no-dev --optimize-autoloader

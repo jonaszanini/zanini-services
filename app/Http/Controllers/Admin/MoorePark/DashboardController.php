@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Admin\MoorePark;
 
 use App\Http\Controllers\Controller;
+use App\Models\MoorePark\Guest;
 use App\Models\MoorePark\Transaction;
+use App\Services\MoorePark\MonthlyInitializationService;
 use App\Services\MoorePark\SplitEngineService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -12,17 +14,40 @@ use InvalidArgumentException;
 
 class DashboardController extends Controller
 {
-    public function __construct(protected SplitEngineService $splitEngine)
-    {
+    public function __construct(
+        protected SplitEngineService $splitEngine,
+        protected MonthlyInitializationService $monthlyInitialization
+    ) {
     }
 
     public function index(Request $request): View
     {
         $month = $this->resolveMonth($request);
+        $this->monthlyInitialization->ensureShortTermRentForMonth($month);
+        $typeFilter = (string) $request->query('type', '');
+        $statusFilter = (string) $request->query('status', '');
+
+        $query = Transaction::query()
+            ->with(['assignment.guest', 'assignment.room', 'utility', 'guest', 'etransferEmail'])
+            ->where('month', $month->toDateString());
+
+        if ($typeFilter !== '') {
+            $query->where('type', $typeFilter);
+        }
+
+        if ($statusFilter !== '') {
+            $query->where('status', $statusFilter);
+        }
 
         return view('admin.moore-park.dashboard.index', [
             'month' => $month,
             'figures' => $this->splitEngine->calculateForMonth($month),
+            'transactions' => $query->orderByDesc('due_date')->orderByDesc('id')->paginate(20)->withQueryString(),
+            'typeFilter' => $typeFilter,
+            'statusFilter' => $statusFilter,
+            'canInitializeMonth' => $this->monthlyInitialization->hasPendingWorkForMonth($month),
+            'guests' => Guest::orderBy('name')->get(),
+            'openModal' => old('_modal', $request->query('modal')),
             'partnerConstants' => [
                 'landlord' => Transaction::PARTNER_LANDLORD,
                 'manager' => Transaction::PARTNER_MANAGER,
@@ -36,6 +61,7 @@ class DashboardController extends Controller
             'month' => ['required', 'date_format:Y-m-d'],
             'amount' => ['required', 'numeric', 'gt:0'],
             'notes' => ['nullable', 'string', 'max:1000'],
+            'redirect' => ['nullable', 'in:dashboard,transactions'],
         ]);
 
         $month = Carbon::parse($validated['month']);

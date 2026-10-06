@@ -7,19 +7,24 @@ use App\Models\MoorePark\Assignment;
 use App\Models\MoorePark\Guest;
 use App\Models\MoorePark\Room;
 use App\Services\MoorePark\AssignmentService;
+use App\Services\MoorePark\ExchangeRateService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class AssignmentController extends Controller
 {
-    public function __construct(protected AssignmentService $assignments)
-    {
+    public function __construct(
+        protected AssignmentService $assignments,
+        protected ExchangeRateService $exchangeRates
+    ) {
     }
 
     public function create(Request $request): View
     {
-        $assignedGuestIds = Assignment::where('status', Assignment::STATUS_ACTIVE)->pluck('guest_id');
+        $this->assignments->expireCompletedStays();
+
+        $assignedGuestIds = Assignment::currentlyOccupying()->pluck('guest_id');
 
         return view('admin.moore-park.assignments.create', [
             'assignment' => new Assignment([
@@ -29,6 +34,7 @@ class AssignmentController extends Controller
             ]),
             'rooms' => Room::where('is_active', true)->orderBy('floor')->orderBy('name')->get(),
             'guests' => Guest::whereNotIn('id', $assignedGuestIds)->orderBy('name')->get(),
+            'usdCadRate' => $this->exchangeRates->usdToCad(),
         ]);
     }
 
@@ -40,7 +46,7 @@ class AssignmentController extends Controller
 
         return redirect()
             ->route('admin.moore-park.rooms.index')
-            ->with('flash_success', "{$assignment->guest->name} was assigned to {$assignment->room->name}.");
+            ->with('flash_success', "{$assignment->guest->displayName()} was assigned to {$assignment->room->name}.");
     }
 
     public function edit(Assignment $assignment): View
@@ -71,6 +77,6 @@ class AssignmentController extends Controller
 
         return redirect()
             ->route('admin.moore-park.rooms.index')
-            ->with('flash_success', "{$assignment->guest->name}'s stay was ended.");
+            ->with('flash_success', "{$assignment->guest->displayName()}'s stay was ended.");
     }
 }

@@ -31,6 +31,7 @@ class AssignmentFactory extends Factory
             'monthly_rent' => $this->faker->randomElement([800, 900, 1000, 1100, 1200]),
             'rent_pricing_mode' => Assignment::PRICING_MONTHLY,
             'period_rent' => null,
+            'daily_rent' => null,
             'status' => Assignment::STATUS_ACTIVE,
         ];
     }

@@ -21,6 +21,7 @@ class GuestFactory extends Factory
     {
         return [
             'name' => $this->faker->name(),
+            'source' => Guest::SOURCE_DIRECT,
             'email' => $this->faker->unique()->safeEmail(),
             'phone' => $this->faker->numerify('##########'),
         ];

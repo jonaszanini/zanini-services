@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Services\MoorePark\AssignmentService;
 use App\Services\MoorePark\MonthlyInitializationService;
 use Illuminate\Console\Command;
 
@@ -45,6 +46,9 @@ class RunDailyAutomations extends Command
     protected function registeredJobs(): array
     {
         return [
+            'Moore Park: close stays whose move-out date has passed' => function () {
+                app(AssignmentService::class)->expireCompletedStays();
+            },
             'Moore Park: monthly initialization (rent + utility transactions)' => function () {
                 // Only actually generate anything on the 1st - the service
                 // itself is also idempotent, so running this daily is safe,

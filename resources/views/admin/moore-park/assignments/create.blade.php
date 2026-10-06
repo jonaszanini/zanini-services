@@ -5,7 +5,7 @@
 
 @section('content')
     <div class="admin-card admin-card--narrow">
-        <form method="POST" action="{{ route('admin.moore-park.assignments.store') }}" id="assignment-form">
+        <form method="POST" action="{{ route('admin.moore-park.assignments.store') }}" id="assignment-form" data-usd-cad-rate="{{ $usdCadRate }}">
             @csrf
 
             <div class="admin-form-grid-2">
@@ -29,13 +29,14 @@
 
                 <div class="admin-form-group">
                     <label for="guest_id">Guest</label>
-                    <select id="guest_id" name="guest_id" class="admin-select @error('guest_id') admin-input--error @enderror">
+                    <select id="guest_id" name="guest_id" class="admin-select @error('guest_id') admin-input--error @enderror" data-guest-select>
                         <option value="">Select a guest&hellip;</option>
+                        <option value="{{ \App\Models\MoorePark\Guest::AIRBNB_SELECT_VALUE }}" @selected(old('guest_id') === \App\Models\MoorePark\Guest::AIRBNB_SELECT_VALUE)>Airbnb</option>
                         @foreach ($guests as $guest)
-                            <option value="{{ $guest->id }}" @selected(old('guest_id') == $guest->id)>{{ $guest->name }}</option>
+                            <option value="{{ $guest->id }}" @selected((string) old('guest_id') === (string) $guest->id)>{{ $guest->displayName() }}</option>
                         @endforeach
                     </select>
-                    <div class="admin-form-help">
+                    <div class="admin-form-help" data-regular-guest-help>
                         Guest not listed? <a href="{{ route('admin.moore-park.guests.create') }}">Add a new guest</a> first.
                         Rooms can have more than one guest (roommates).
                     </div>
@@ -43,6 +44,24 @@
                         <div class="admin-form-error">{{ $message }}</div>
                     @enderror
                 </div>
+            </div>
+
+            <div class="admin-form-group" data-airbnb-name-group @if (old('guest_id') !== \App\Models\MoorePark\Guest::AIRBNB_SELECT_VALUE) hidden @endif>
+                <label for="airbnb_guest_name">Airbnb guest name</label>
+                <input
+                    id="airbnb_guest_name"
+                    name="airbnb_guest_name"
+                    type="text"
+                    class="admin-input @error('airbnb_guest_name') admin-input--error @enderror"
+                    value="{{ old('airbnb_guest_name') }}"
+                    maxlength="190"
+                    autocomplete="name"
+                    data-airbnb-guest-name
+                >
+                <div class="admin-form-help">Airbnb stays always keep this option in the list. Enter the traveler’s name for this booking.</div>
+                @error('airbnb_guest_name')
+                    <div class="admin-form-error">{{ $message }}</div>
+                @enderror
             </div>
 
             <div class="admin-form-grid-2">
@@ -71,8 +90,22 @@
                 </label>
             </div>
 
+            <div class="admin-form-group" data-amount-currency-group @if (old('guest_id') !== \App\Models\MoorePark\Guest::AIRBNB_SELECT_VALUE) hidden @endif>
+                <div class="admin-card__title" style="margin-top: 8px;">Amount currency</div>
+                <p class="admin-form-help">Airbnb payouts are often in USD. USD is converted to CAD using today’s rate ({{ number_format($usdCadRate, 4) }}).</p>
+                <label class="admin-checkbox">
+                    <input type="radio" name="amount_currency" value="CAD" data-amount-currency @checked(old('amount_currency', 'CAD') === 'CAD')>
+                    CAD
+                </label>
+                <label class="admin-checkbox">
+                    <input type="radio" name="amount_currency" value="USD" data-amount-currency @checked(old('amount_currency') === 'USD')>
+                    USD (convert to CAD)
+                </label>
+                <div class="admin-form-help" data-usd-conversion-preview></div>
+            </div>
+
             <div class="admin-form-group" data-monthly-rent-group>
-                <label for="monthly_rent">Monthly rent for this guest (CAD)</label>
+                <label for="monthly_rent">Monthly rent for this guest (<span data-currency-label>CAD</span>)</label>
                 @include('admin.partials.currency-input', [
                     'name' => 'monthly_rent',
                     'id' => 'monthly_rent',
@@ -109,6 +142,16 @@
                         <input
                             type="radio"
                             name="rent_pricing_mode"
+                            value="{{ \App\Models\MoorePark\Assignment::PRICING_DAILY }}"
+                            data-pricing-mode
+                            @checked(old('rent_pricing_mode') === \App\Models\MoorePark\Assignment::PRICING_DAILY)
+                        >
+                        Daily rate (nights × rate)
+                    </label>
+                    <label class="admin-checkbox">
+                        <input
+                            type="radio"
+                            name="rent_pricing_mode"
                             value="{{ \App\Models\MoorePark\Assignment::PRICING_WHOLE_PERIOD }}"
                             data-pricing-mode
                             @checked(old('rent_pricing_mode') === \App\Models\MoorePark\Assignment::PRICING_WHOLE_PERIOD)
@@ -117,8 +160,23 @@
                     </label>
                 </div>
 
+                <div class="admin-form-group" data-daily-rent-group hidden>
+                    <label for="daily_rent">Daily rate (<span data-currency-label>CAD</span>)</label>
+                    @include('admin.partials.currency-input', [
+                        'name' => 'daily_rent',
+                        'id' => 'daily_rent',
+                        'value' => old('daily_rent'),
+                        'extraAttributes' => 'data-daily-rent',
+                    ])
+                    <div class="admin-form-help">Move-out day is not billed — Aug 21 to Sep 3 is 13 nights.</div>
+                    <div class="admin-form-help" data-daily-rent-preview></div>
+                    @error('daily_rent')
+                        <div class="admin-form-error">{{ $message }}</div>
+                    @enderror
+                </div>
+
                 <div class="admin-form-group" data-period-rent-group hidden>
-                    <label for="period_rent">Total rent for the whole stay (CAD)</label>
+                    <label for="period_rent">Total rent for the whole stay (<span data-currency-label>CAD</span>)</label>
                     @include('admin.partials.currency-input', [
                         'name' => 'period_rent',
                         'id' => 'period_rent',
@@ -141,7 +199,7 @@
             </div>
 
             <div class="admin-form-group">
-                <label for="deposit_amount">Last-month deposit amount (CAD)</label>
+                <label for="deposit_amount">Last-month deposit amount (<span data-currency-label>CAD</span>)</label>
                 @include('admin.partials.currency-input', [
                     'name' => 'deposit_amount',
                     'id' => 'deposit_amount',
@@ -162,94 +220,3 @@
         </form>
     </div>
 @endsection
-
-@push('scripts')
-<script>
-(function () {
-    var form = document.getElementById('assignment-form');
-    if (!form) return;
-
-    var longTerm = form.querySelector('[data-long-term]');
-    var roomSelect = form.querySelector('[data-rooms]');
-    var shortTermPricing = form.querySelector('[data-short-term-pricing]');
-    var monthlyGroup = form.querySelector('[data-monthly-rent-group]');
-    var periodGroup = form.querySelector('[data-period-rent-group]');
-    var monthlyInput = form.querySelector('[data-monthly-rent]');
-    var periodInput = form.querySelector('[data-period-rent]');
-    var endDateInput = form.querySelector('#end_date');
-    var pricingModes = form.querySelectorAll('[data-pricing-mode]');
-    var longTermHelp = form.querySelector('[data-long-term-rent-help]');
-    var shortTermHelp = form.querySelector('[data-short-term-rent-help]');
-
-    function selectedRoomRent() {
-        var option = roomSelect.options[roomSelect.selectedIndex];
-        return option ? option.getAttribute('data-rent') : '';
-    }
-
-    function syncMonthlyDefault() {
-        var current = window.AdminCurrency
-            ? window.AdminCurrency.getValue(monthlyInput)
-            : monthlyInput.value;
-        if (!current || current === '0.00') {
-            if (window.AdminCurrency) {
-                window.AdminCurrency.setValue(monthlyInput, selectedRoomRent());
-            } else {
-                monthlyInput.value = selectedRoomRent();
-            }
-        }
-    }
-
-    function selectedPricingMode() {
-        var checked = form.querySelector('[data-pricing-mode]:checked');
-        return checked ? checked.value : 'monthly';
-    }
-
-    function refresh() {
-        var isLongTerm = longTerm.checked;
-        shortTermPricing.hidden = isLongTerm;
-        longTermHelp.hidden = !isLongTerm;
-        shortTermHelp.hidden = isLongTerm;
-
-        if (isLongTerm) {
-            endDateInput.removeAttribute('required');
-            monthlyGroup.hidden = false;
-            monthlyInput.removeAttribute('required');
-            periodInput.removeAttribute('required');
-            syncMonthlyDefault();
-            return;
-        }
-
-        endDateInput.setAttribute('required', 'required');
-        syncMonthlyDefault();
-
-        var mode = selectedPricingMode();
-        var isMonthly = mode === 'monthly';
-        monthlyGroup.hidden = !isMonthly;
-        periodGroup.hidden = isMonthly;
-
-        if (isMonthly) {
-            monthlyInput.setAttribute('required', 'required');
-            periodInput.removeAttribute('required');
-        } else {
-            periodInput.setAttribute('required', 'required');
-            monthlyInput.removeAttribute('required');
-        }
-    }
-
-    longTerm.addEventListener('change', refresh);
-    roomSelect.addEventListener('change', function () {
-        if (window.AdminCurrency) {
-            window.AdminCurrency.setValue(monthlyInput, selectedRoomRent());
-        } else {
-            monthlyInput.value = selectedRoomRent();
-        }
-        refresh();
-    });
-    pricingModes.forEach(function (el) {
-        el.addEventListener('change', refresh);
-    });
-
-    refresh();
-})();
-</script>
-@endpush

@@ -17,11 +17,9 @@ jobs:
     environment: PROD
 
     env:
-      # Replace <hostinger-username> with the real hPanel username for
-      # zaniniservices.space. The domain's Document Root must point at
-      # "public_html/public" (not public_html itself) - see
-      # .cursor/rules/deployment.mdc for details.
-      DEPLOY_ROOT: /home/<hostinger-username>/domains/zaniniservices.space/public_html
+      # Domain Document Root in hPanel must point at "public_html/public"
+      # (not public_html itself) so Laravel's front controller is served.
+      DEPLOY_ROOT: /home/u372714627/domains/zaniniservices.space/public_html
 
     steps:
       - name: Checkout repository

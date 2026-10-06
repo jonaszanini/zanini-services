@@ -5,12 +5,14 @@
 
 @section('content')
     <div class="admin-card admin-card--narrow">
-        <div class="admin-card__title">{{ $assignment->guest->name }} &middot; {{ $assignment->room->name }}</div>
+        <div class="admin-card__title">{{ $assignment->guest->displayName() }} &middot; {{ $assignment->room->name }}</div>
         <p class="admin-form-help">
             Moved in {{ $assignment->start_date->format('M j, Y') }}
             &middot; {{ $assignment->rentLabel() }}
             @if (! $assignment->is_long_term && $assignment->isWholePeriodPricing())
                 (flat stay price)
+            @elseif (! $assignment->is_long_term && $assignment->isDailyPricing())
+                (short-term daily)
             @elseif (! $assignment->is_long_term)
                 (short-term monthly)
             @endif
@@ -24,7 +26,7 @@
             </p>
         @endif
 
-        <form method="POST" action="{{ route('admin.moore-park.assignments.update', $assignment) }}" id="assignment-form">
+        <form method="POST" action="{{ route('admin.moore-park.assignments.update', $assignment) }}" id="assignment-form" data-start-date="{{ $assignment->start_date->format('Y-m-d') }}">
             @method('PUT')
             @csrf
 
@@ -78,12 +80,37 @@
                         <input
                             type="radio"
                             name="rent_pricing_mode"
+                            value="{{ \App\Models\MoorePark\Assignment::PRICING_DAILY }}"
+                            data-pricing-mode
+                            @checked(old('rent_pricing_mode', $assignment->rent_pricing_mode) === \App\Models\MoorePark\Assignment::PRICING_DAILY)
+                        >
+                        Daily rate (nights × rate)
+                    </label>
+                    <label class="admin-checkbox">
+                        <input
+                            type="radio"
+                            name="rent_pricing_mode"
                             value="{{ \App\Models\MoorePark\Assignment::PRICING_WHOLE_PERIOD }}"
                             data-pricing-mode
                             @checked(old('rent_pricing_mode', $assignment->rent_pricing_mode) === \App\Models\MoorePark\Assignment::PRICING_WHOLE_PERIOD)
                         >
                         Flat price for the whole stay
                     </label>
+                </div>
+
+                <div class="admin-form-group" data-daily-rent-group hidden>
+                    <label for="daily_rent">Daily rate (CAD)</label>
+                    @include('admin.partials.currency-input', [
+                        'name' => 'daily_rent',
+                        'id' => 'daily_rent',
+                        'value' => old('daily_rent', $assignment->daily_rent),
+                        'extraAttributes' => 'data-daily-rent',
+                    ])
+                    <div class="admin-form-help">Move-out day is not billed — Aug 21 to Sep 3 is 13 nights.</div>
+                    <div class="admin-form-help" data-daily-rent-preview></div>
+                    @error('daily_rent')
+                        <div class="admin-form-error">{{ $message }}</div>
+                    @enderror
                 </div>
 
                 <div class="admin-form-group" data-period-rent-group hidden>
@@ -131,7 +158,7 @@
     @if ($assignment->isActive())
         <div class="admin-card admin-card--narrow">
             <div class="admin-card__title">End This Assignment</div>
-            <p class="admin-form-help">Use this if the guest is moving out now (or already left). Any held deposit is released and should be refunded manually via the Ledger if applicable.</p>
+            <p class="admin-form-help">Use this if the guest is moving out now (or already left). Any held deposit is released and should be refunded manually via the Dashboard if applicable.</p>
             <form method="POST" action="{{ route('admin.moore-park.assignments.end', $assignment) }}" onsubmit="return confirm('End this assignment now?');">
                 @csrf
                 <button type="submit" class="admin-btn admin-btn--danger">End Assignment Now</button>
@@ -139,63 +166,3 @@
         </div>
     @endif
 @endsection
-
-@push('scripts')
-<script>
-(function () {
-    var form = document.getElementById('assignment-form');
-    if (!form) return;
-
-    var longTerm = form.querySelector('[data-long-term]');
-    var shortTermPricing = form.querySelector('[data-short-term-pricing]');
-    var monthlyGroup = form.querySelector('[data-monthly-rent-group]');
-    var periodGroup = form.querySelector('[data-period-rent-group]');
-    var monthlyInput = form.querySelector('[data-monthly-rent]');
-    var periodInput = form.querySelector('[data-period-rent]');
-    var endDateInput = form.querySelector('#end_date');
-    var pricingModes = form.querySelectorAll('[data-pricing-mode]');
-    var longTermHelp = form.querySelector('[data-long-term-rent-help]');
-
-    function selectedPricingMode() {
-        var checked = form.querySelector('[data-pricing-mode]:checked');
-        return checked ? checked.value : 'monthly';
-    }
-
-    function refresh() {
-        var isLongTerm = longTerm.checked;
-        shortTermPricing.hidden = isLongTerm;
-        if (longTermHelp) longTermHelp.hidden = !isLongTerm;
-
-        if (isLongTerm) {
-            endDateInput.removeAttribute('required');
-            monthlyGroup.hidden = false;
-            monthlyInput.removeAttribute('required');
-            periodInput.removeAttribute('required');
-            return;
-        }
-
-        endDateInput.setAttribute('required', 'required');
-
-        var mode = selectedPricingMode();
-        var isMonthly = mode === 'monthly';
-        monthlyGroup.hidden = !isMonthly;
-        periodGroup.hidden = isMonthly;
-
-        if (isMonthly) {
-            monthlyInput.setAttribute('required', 'required');
-            periodInput.removeAttribute('required');
-        } else {
-            periodInput.setAttribute('required', 'required');
-            monthlyInput.removeAttribute('required');
-        }
-    }
-
-    longTerm.addEventListener('change', refresh);
-    pricingModes.forEach(function (el) {
-        el.addEventListener('change', refresh);
-    });
-
-    refresh();
-})();
-</script>
-@endpush

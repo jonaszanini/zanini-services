@@ -1,0 +1,12 @@
+DirectoryIndex index.php public/index.php
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # "/" would otherwise rewrite to the public/ directory and LiteSpeed
+    # returns 403 because directory indexes are disabled.
+    RewriteRule ^$ public/index.php [L]
+
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>

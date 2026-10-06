@@ -36,8 +36,6 @@ class SmokeTest extends IntegrationTestCase
             route('admin.moore-park.guests.edit', $guest),
             route('admin.moore-park.assignments.create'),
             route('admin.moore-park.assignments.edit', $assignment),
-            route('admin.moore-park.transactions.expenses.create'),
-            route('admin.moore-park.transactions.refunds.create'),
             route('admin.moore-park.etransfer-emails.create'),
             route('admin.moore-park.etransfer-emails.edit', $etransferEmail),
             route('admin.moore-park.utilities.create'),

@@ -427,6 +427,19 @@ p {
   width: 100%;
 }
 
+.admin-btn:disabled,
+.admin-btn[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.admin-btn--primary:disabled:hover,
+.admin-btn--primary[aria-disabled="true"]:hover {
+  background: var(--admin-primary);
+  border-color: var(--admin-primary);
+}
+
 /* ------------------------------------------------------------------ */
 /* Forms                                                               */
 /* ------------------------------------------------------------------ */
@@ -565,7 +578,8 @@ p {
   color: var(--admin-text);
 }
 
-.admin-checkbox input[type="checkbox"] {
+.admin-checkbox input[type="checkbox"],
+.admin-checkbox input[type="radio"] {
   width: 18px;
   height: 18px;
   accent-color: var(--admin-primary);
@@ -732,7 +746,17 @@ p {
 /* Financial Ledger: compact rows + type tint */
 .mp-ledger-table th,
 .mp-ledger-table td {
-  padding: 6px 10px;
+  padding: 4px 10px;
+}
+
+.mp-ledger-status {
+  white-space: nowrap;
+}
+
+.mp-ledger-status__meta {
+  margin-right: 8px;
+  font-size: 12px;
+  color: var(--admin-muted);
 }
 
 .mp-ledger-table tbody tr:hover {
@@ -756,10 +780,10 @@ p {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: var(--admin-control-height);
-  padding: 0 10px;
-  font-size: 13px;
+  padding: 2px 10px;
+  font-size: 12px;
   font-weight: 600;
+  line-height: 1.4;
   color: var(--admin-primary);
   background: transparent;
   border: 1px solid var(--admin-primary);
@@ -808,6 +832,7 @@ p {
   gap: 8px;
   height: 44px;
   padding: 0 16px;
+  border: 0;
   border-radius: 999px;
   background: var(--admin-primary);
   color: #fff;
@@ -821,6 +846,11 @@ p {
   background: var(--admin-primary-hover);
 }
 
+button.admin-fab {
+  font: inherit;
+  cursor: pointer;
+}
+
 .admin-fab--secondary {
   background: var(--admin-surface);
   color: var(--admin-text);
@@ -828,9 +858,98 @@ p {
   box-shadow: 0 4px 10px rgba(15, 23, 42, 0.12);
 }
 
+.admin-fab--secondary:hover {
+  background: #f8fafc;
+}
+
+/* ------------------------------------------------------------------ */
+/* Modal dialogs                                                       */
+/* ------------------------------------------------------------------ */
+.admin-modal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  padding: 16px;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.admin-modal.is-open {
+  display: flex;
+}
+
+.admin-modal__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.admin-modal__dialog {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 480px;
+  max-height: min(92vh, 720px);
+  overflow: auto;
+  background: var(--admin-surface);
+  border-radius: var(--admin-radius) var(--admin-radius) 0 0;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.28);
+  padding: 16px;
+}
+
+.admin-modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.admin-modal__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.admin-modal__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--admin-control-height);
+  height: var(--admin-control-height);
+  border: 0;
+  background: transparent;
+  color: var(--admin-muted);
+  font-size: 28px;
+  line-height: 1;
+  cursor: pointer;
+  border-radius: var(--admin-radius-sm);
+}
+
+.admin-modal__close:hover {
+  background: #f1f5f9;
+  color: var(--admin-text);
+}
+
+@media (min-width: 640px) {
+  .admin-modal {
+    align-items: center;
+  }
+
+  .admin-modal__dialog {
+    border-radius: var(--admin-radius);
+    padding: 20px;
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* Stat grid (dashboard figures)                                       */
 /* ------------------------------------------------------------------ */
+.mp-dashboard-figures {
+  margin-top: 4px;
+}
+
 .admin-stat-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -875,6 +994,7 @@ p {
 
 .admin-month-nav {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -883,7 +1003,28 @@ p {
 
 .admin-month-nav__label {
   font-weight: 700;
-  font-size: 16px;
+  font-size: 22px;
+  color: var(--admin-primary);
+}
+
+.admin-month-nav__btn {
+  border: 1px solid var(--admin-border);
+  color: var(--admin-text);
+}
+
+.admin-month-nav__btn:hover {
+  border-color: var(--admin-primary);
+  color: var(--admin-primary);
+}
+
+.admin-month-nav__init,
+.mp-initialize-month {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.admin-month-nav__init {
+  flex: 1 0 100%;
 }
 
 @media (min-width: 640px) {
