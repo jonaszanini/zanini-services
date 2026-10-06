@@ -45,6 +45,7 @@ class MonthlyInitializationService
                 ],
                 [
                     'amount' => $utility->monthlyChargeAmount(),
+                    'expected_amount' => $utility->monthlyChargeAmount(),
                     'status' => Transaction::STATUS_PENDING,
                     'due_date' => $monthStart,
                     'description' => $utility->isVariableAmount()
@@ -108,6 +109,7 @@ class MonthlyInitializationService
                     $transaction = Transaction::create([
                         'type' => Transaction::TYPE_RENT_INCOME,
                         'amount' => $amount,
+                        'expected_amount' => $amount,
                         'status' => Transaction::STATUS_PAID,
                         'month' => $monthStart,
                         'due_date' => $monthStart,
@@ -125,6 +127,7 @@ class MonthlyInitializationService
                     Transaction::create([
                         'type' => Transaction::TYPE_RENT_INCOME,
                         'amount' => $amount,
+                        'expected_amount' => $amount,
                         'status' => Transaction::STATUS_PENDING,
                         'month' => $monthStart,
                         'due_date' => $monthStart,
@@ -168,6 +171,7 @@ class MonthlyInitializationService
         Transaction::create([
             'type' => Transaction::TYPE_RENT_INCOME,
             'amount' => $amount,
+            'expected_amount' => $amount,
             'status' => Transaction::STATUS_PENDING,
             'month' => $monthStart,
             'due_date' => $assignment->start_date,

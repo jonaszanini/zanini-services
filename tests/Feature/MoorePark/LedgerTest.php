@@ -51,6 +51,7 @@ class LedgerTest extends IntegrationTestCase
             'type' => Transaction::TYPE_RENT_INCOME,
             'status' => Transaction::STATUS_PENDING,
             'amount' => 880,
+            'expected_amount' => 880,
             'month' => now()->startOfMonth(),
             'description' => 'Rent - August 2026',
         ]);
@@ -64,15 +65,66 @@ class LedgerTest extends IntegrationTestCase
         $this->assertDatabaseHas('MoorePark_Transactions', [
             'id' => $transaction->id,
             'amount' => 500,
+            'expected_amount' => 880,
             'status' => Transaction::STATUS_PAID,
         ]);
 
         $this->assertDatabaseHas('MoorePark_Transactions', [
             'type' => Transaction::TYPE_RENT_INCOME,
             'amount' => 380,
+            'expected_amount' => 380,
             'status' => Transaction::STATUS_PENDING,
             'description' => 'Rent balance remaining',
         ]);
+
+        $transaction->refresh();
+        $this->assertSame(-380.0, $transaction->amountDifference());
+    }
+
+    public function test_ledger_shows_due_paid_and_difference_columns(): void
+    {
+        Transaction::factory()->create([
+            'type' => Transaction::TYPE_RENT_INCOME,
+            'status' => Transaction::STATUS_PAID,
+            'amount' => 500,
+            'expected_amount' => 880,
+            'paid_at' => now(),
+            'payment_method' => Transaction::METHOD_ETRANSFER,
+            'month' => now()->startOfMonth(),
+            'description' => 'Rent underpay test',
+        ]);
+
+        $this->actingAsAdmin()
+            ->get(route('admin.moore-park.transactions.index'))
+            ->assertOk()
+            ->assertSee('Due')
+            ->assertSee('Paid')
+            ->assertSee('Diff')
+            ->assertSee('$880.00')
+            ->assertSee('$500.00')
+            ->assertSee('-$380.00');
+    }
+
+    public function test_exact_rent_payment_has_no_difference(): void
+    {
+        $transaction = Transaction::factory()->create([
+            'type' => Transaction::TYPE_RENT_INCOME,
+            'status' => Transaction::STATUS_PENDING,
+            'amount' => 880,
+            'expected_amount' => 880,
+        ]);
+
+        $this->actingAsAdmin()->post(route('admin.moore-park.transactions.mark-paid', $transaction), [
+            'amount' => 880,
+            'payment_method' => Transaction::METHOD_ETRANSFER,
+            'paid_date' => '2026-08-05',
+        ])->assertRedirect();
+
+        $transaction->refresh();
+
+        $this->assertEquals(880, (float) $transaction->expected_amount);
+        $this->assertEquals(880, (float) $transaction->amount);
+        $this->assertNull($transaction->amountDifference());
     }
 
     public function test_admin_can_revert_paid_rent_to_pending(): void

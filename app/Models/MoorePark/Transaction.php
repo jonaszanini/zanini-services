@@ -73,6 +73,7 @@ class Transaction extends Model
     protected $fillable = [
         'type',
         'amount',
+        'expected_amount',
         'status',
         'month',
         'due_date',
@@ -90,6 +91,7 @@ class Transaction extends Model
 
     protected $casts = [
         'amount' => 'decimal:2',
+        'expected_amount' => 'decimal:2',
         'month' => 'date',
         'due_date' => 'date',
         'paid_at' => 'datetime',
@@ -128,5 +130,41 @@ class Transaction extends Model
     public function isExpense(): bool
     {
         return in_array($this->type, self::EXPENSE_TYPES, true);
+    }
+
+    /** Billed / room (or bill) amount for this line. */
+    public function expectedAmount(): float
+    {
+        if ($this->expected_amount !== null) {
+            return round((float) $this->expected_amount, 2);
+        }
+
+        return round((float) $this->amount, 2);
+    }
+
+    /** Cash actually received/paid, or null while still pending. */
+    public function paidAmount(): ?float
+    {
+        if (! $this->isPaid()) {
+            return null;
+        }
+
+        return round((float) $this->amount, 2);
+    }
+
+    /**
+     * Paid minus expected. Null when unpaid or when the amounts match.
+     */
+    public function amountDifference(): ?float
+    {
+        $paid = $this->paidAmount();
+
+        if ($paid === null) {
+            return null;
+        }
+
+        $diff = round($paid - $this->expectedAmount(), 2);
+
+        return abs($diff) < 0.005 ? null : $diff;
     }
 }
