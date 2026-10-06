@@ -132,19 +132,17 @@
                                                 ])
                                             @endif
                                         </div>
-                                        @if ($transaction->type === \App\Models\MoorePark\Transaction::TYPE_RENT_INCOME)
-                                            <div class="admin-form-group">
-                                                <label for="paid_date_{{ $transaction->id }}">Paid date</label>
-                                                <input
-                                                    id="paid_date_{{ $transaction->id }}"
-                                                    name="paid_date"
-                                                    type="date"
-                                                    class="admin-input"
-                                                    value="{{ now()->format('Y-m-d') }}"
-                                                    required
-                                                >
-                                            </div>
-                                        @endif
+                                        <div class="admin-form-group">
+                                            <label for="paid_date_{{ $transaction->id }}">Paid date</label>
+                                            <input
+                                                id="paid_date_{{ $transaction->id }}"
+                                                name="paid_date"
+                                                type="date"
+                                                class="admin-input"
+                                                value="{{ now()->format('Y-m-d') }}"
+                                                required
+                                            >
+                                        </div>
                                         <div class="admin-form-group">
                                             <label class="sr-only" for="payment_method_{{ $transaction->id }}">Method</label>
                                             <select id="payment_method_{{ $transaction->id }}" name="payment_method" class="admin-select">
@@ -152,6 +150,18 @@
                                                 <option value="{{ \App\Models\MoorePark\Transaction::METHOD_CASH }}">Cash</option>
                                             </select>
                                         </div>
+                                        @if (in_array($transaction->type, \App\Models\MoorePark\Transaction::EXPENSE_TYPES, true))
+                                            <div class="admin-form-group">
+                                                <label for="paid_by_{{ $transaction->id }}">Paid by (out of pocket)</label>
+                                                <select id="paid_by_{{ $transaction->id }}" name="paid_by" class="admin-select">
+                                                    <option value="">Paid from house funds</option>
+                                                    @foreach (\App\Models\MoorePark\Transaction::PARTNERS as $partner)
+                                                        <option value="{{ $partner }}">{{ \App\Models\MoorePark\Transaction::partnerLabel($partner) }}</option>
+                                                    @endforeach
+                                                </select>
+                                                <div class="admin-form-help">If a partner fronted the money, select them — they're reimbursed before the profit split.</div>
+                                            </div>
+                                        @endif
                                         <div class="admin-form-actions">
                                             <button type="submit" class="admin-btn admin-btn--primary admin-btn--sm">Confirm</button>
                                             <button type="button" class="admin-btn admin-btn--ghost admin-btn--sm" data-details-close>Cancel</button>
@@ -170,6 +180,64 @@
                                     @csrf
                                     <button type="submit" class="mp-ledger-mark-paid">Revert</button>
                                 </form>
+                            @elseif (
+                                $transaction->type === \App\Models\MoorePark\Transaction::TYPE_UTILITY_EXPENSE
+                                && $transaction->status === \App\Models\MoorePark\Transaction::STATUS_PAID
+                            )
+                                <div class="admin-table__actions">
+                                    <a href="{{ route('admin.moore-park.transactions.utilities.edit', $transaction) }}" class="mp-ledger-mark-paid">Edit</a>
+                                    <form
+                                        method="POST"
+                                        action="{{ route('admin.moore-park.transactions.utilities.revert', $transaction) }}"
+                                        onsubmit="return confirm('Revert this utility payment back to pending?');"
+                                        style="display: inline;"
+                                    >
+                                        @csrf
+                                        <button type="submit" class="mp-ledger-mark-paid">Revert</button>
+                                    </form>
+                                </div>
+                            @elseif ($transaction->type === \App\Models\MoorePark\Transaction::TYPE_SUPPLY_EXPENSE)
+                                <div class="admin-table__actions">
+                                    <a href="{{ route('admin.moore-park.transactions.expenses.edit', $transaction) }}" class="mp-ledger-mark-paid">Edit</a>
+                                    <form
+                                        method="POST"
+                                        action="{{ route('admin.moore-park.transactions.destroy', $transaction) }}"
+                                        onsubmit="return confirm('Delete this expense? This cannot be undone.');"
+                                        style="display: inline;"
+                                    >
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="mp-ledger-mark-paid mp-ledger-mark-paid--danger">Delete</button>
+                                    </form>
+                                </div>
+                            @elseif ($transaction->type === \App\Models\MoorePark\Transaction::TYPE_GUEST_REFUND)
+                                <div class="admin-table__actions">
+                                    <a href="{{ route('admin.moore-park.transactions.refunds.edit', $transaction) }}" class="mp-ledger-mark-paid">Edit</a>
+                                    <form
+                                        method="POST"
+                                        action="{{ route('admin.moore-park.transactions.destroy', $transaction) }}"
+                                        onsubmit="return confirm('Delete this refund? This cannot be undone.');"
+                                        style="display: inline;"
+                                    >
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="mp-ledger-mark-paid mp-ledger-mark-paid--danger">Delete</button>
+                                    </form>
+                                </div>
+                            @elseif ($transaction->type === \App\Models\MoorePark\Transaction::TYPE_DISTRIBUTION)
+                                <div class="admin-table__actions">
+                                    <a href="{{ route('admin.moore-park.transactions.distributions.edit', $transaction) }}" class="mp-ledger-mark-paid">Edit</a>
+                                    <form
+                                        method="POST"
+                                        action="{{ route('admin.moore-park.transactions.destroy', $transaction) }}"
+                                        onsubmit="return confirm('Delete this distribution? This cannot be undone.');"
+                                        style="display: inline;"
+                                    >
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="mp-ledger-mark-paid mp-ledger-mark-paid--danger">Delete</button>
+                                    </form>
+                                </div>
                             @endif
                         </td>
                     </tr>

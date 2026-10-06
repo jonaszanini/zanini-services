@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\MoorePark;
 
 use App\Http\Controllers\Controller;
+use App\Models\MoorePark\Guest;
 use App\Models\MoorePark\Transaction;
 use App\Services\MoorePark\MonthlyInitializationService;
 use App\Services\MoorePark\TransactionService;
@@ -106,5 +107,153 @@ class TransactionController extends Controller
         return redirect()
             ->route('admin.moore-park.dashboard', ['month' => $transaction->month->format('Y-m-d')])
             ->with($flash, $message);
+    }
+
+    public function editExpense(Transaction $transaction): RedirectResponse
+    {
+        if ($transaction->type !== Transaction::TYPE_SUPPLY_EXPENSE) {
+            return $this->backToDashboard($transaction, 'Only supply expenses can be edited here.', 'flash_error');
+        }
+
+        return redirect()->route('admin.moore-park.dashboard', [
+            'month' => $transaction->month->format('Y-m-d'),
+            'modal' => 'edit-expense',
+            'edit_id' => $transaction->id,
+        ]);
+    }
+
+    public function updateExpense(Request $request, Transaction $transaction): RedirectResponse
+    {
+        if ($transaction->type !== Transaction::TYPE_SUPPLY_EXPENSE) {
+            return $this->backToDashboard($transaction, 'Only supply expenses can be updated.', 'flash_error');
+        }
+
+        $validated = $request->validate(TransactionService::expenseValidationRules());
+
+        $this->transactions->updateExpense($transaction, $validated);
+
+        return $this->backToDashboard($transaction, 'Expense updated.');
+    }
+
+    public function editRefund(Transaction $transaction): RedirectResponse
+    {
+        if ($transaction->type !== Transaction::TYPE_GUEST_REFUND) {
+            return $this->backToDashboard($transaction, 'Only guest refunds can be edited here.', 'flash_error');
+        }
+
+        return redirect()->route('admin.moore-park.dashboard', [
+            'month' => $transaction->month->format('Y-m-d'),
+            'modal' => 'edit-refund',
+            'edit_id' => $transaction->id,
+        ]);
+    }
+
+    public function updateRefund(Request $request, Transaction $transaction): RedirectResponse
+    {
+        if ($transaction->type !== Transaction::TYPE_GUEST_REFUND) {
+            return $this->backToDashboard($transaction, 'Only guest refunds can be updated.', 'flash_error');
+        }
+
+        $validated = $request->validate(TransactionService::refundValidationRules());
+
+        $this->transactions->updateRefund($transaction, $validated);
+
+        return $this->backToDashboard($transaction, 'Refund updated.');
+    }
+
+    public function editDistribution(Transaction $transaction): RedirectResponse
+    {
+        if ($transaction->type !== Transaction::TYPE_DISTRIBUTION) {
+            return $this->backToDashboard($transaction, 'Only distributions can be edited here.', 'flash_error');
+        }
+
+        return redirect()->route('admin.moore-park.dashboard', [
+            'month' => $transaction->month->format('Y-m-d'),
+            'modal' => 'edit-distribution',
+            'edit_id' => $transaction->id,
+        ]);
+    }
+
+    public function updateDistribution(Request $request, Transaction $transaction): RedirectResponse
+    {
+        if ($transaction->type !== Transaction::TYPE_DISTRIBUTION) {
+            return $this->backToDashboard($transaction, 'Only distributions can be updated.', 'flash_error');
+        }
+
+        $validated = $request->validate(TransactionService::distributionValidationRules());
+
+        $this->transactions->updateDistribution($transaction, $validated);
+
+        return $this->backToDashboard($transaction, 'Distribution updated.');
+    }
+
+    public function editUtility(Transaction $transaction): RedirectResponse
+    {
+        if ($transaction->type !== Transaction::TYPE_UTILITY_EXPENSE) {
+            return $this->backToDashboard($transaction, 'Only utility expenses can be edited here.', 'flash_error');
+        }
+
+        if ($transaction->status !== Transaction::STATUS_PAID) {
+            return $this->backToDashboard($transaction, 'Only paid utilities can be edited. Mark it paid first.', 'flash_error');
+        }
+
+        return redirect()->route('admin.moore-park.dashboard', [
+            'month' => $transaction->month->format('Y-m-d'),
+            'modal' => 'edit-utility',
+            'edit_id' => $transaction->id,
+        ]);
+    }
+
+    public function updateUtility(Request $request, Transaction $transaction): RedirectResponse
+    {
+        if ($transaction->type !== Transaction::TYPE_UTILITY_EXPENSE) {
+            return $this->backToDashboard($transaction, 'Only utility expenses can be updated.', 'flash_error');
+        }
+
+        if ($transaction->status !== Transaction::STATUS_PAID) {
+            return $this->backToDashboard($transaction, 'Only paid utilities can be edited.', 'flash_error');
+        }
+
+        $validated = $request->validate(TransactionService::paidUtilityValidationRules());
+
+        $this->transactions->updatePaidUtility($transaction, $validated);
+
+        return $this->backToDashboard($transaction, 'Utility payment updated.');
+    }
+
+    public function revertUtility(Transaction $transaction): RedirectResponse
+    {
+        if ($transaction->type !== Transaction::TYPE_UTILITY_EXPENSE) {
+            return $this->backToDashboard($transaction, 'Only utility expenses can be reverted.', 'flash_error');
+        }
+
+        if ($transaction->status !== Transaction::STATUS_PAID) {
+            return $this->backToDashboard($transaction, 'Only paid utilities can be reverted.', 'flash_error');
+        }
+
+        $this->transactions->revertUtilityPayment($transaction);
+
+        return $this->backToDashboard($transaction, 'Utility payment reverted to pending.');
+    }
+
+    public function destroy(Transaction $transaction): RedirectResponse
+    {
+        $allowedTypes = [
+            Transaction::TYPE_SUPPLY_EXPENSE,
+            Transaction::TYPE_GUEST_REFUND,
+            Transaction::TYPE_DISTRIBUTION,
+        ];
+
+        if (! in_array($transaction->type, $allowedTypes, true)) {
+            return $this->backToDashboard($transaction, 'Only expenses, refunds, and distributions can be deleted.', 'flash_error');
+        }
+
+        $month = $transaction->month;
+
+        $this->transactions->deleteTransaction($transaction);
+
+        return redirect()
+            ->route('admin.moore-park.dashboard', ['month' => $month->format('Y-m-d')])
+            ->with('flash_success', 'Transaction deleted.');
     }
 }

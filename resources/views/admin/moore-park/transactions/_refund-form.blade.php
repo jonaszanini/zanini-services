@@ -37,6 +37,20 @@
     </div>
 
     <div class="admin-form-group">
+        <label for="refund_paid_date">Paid date</label>
+        <input
+            id="refund_paid_date"
+            name="paid_date"
+            type="date"
+            class="admin-input @error('paid_date') admin-input--error @enderror"
+            value="{{ old('paid_date', now()->format('Y-m-d')) }}"
+        >
+        @error('paid_date')
+            <div class="admin-form-error">{{ $message }}</div>
+        @enderror
+    </div>
+
+    <div class="admin-form-group">
         <label for="refund_notes">Notes</label>
         <textarea id="refund_notes" name="notes" class="admin-textarea" maxlength="1000">{{ old('notes') }}</textarea>
     </div>

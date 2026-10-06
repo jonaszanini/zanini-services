@@ -801,6 +801,15 @@ p {
   background: var(--admin-primary-soft);
 }
 
+.mp-ledger-mark-paid--danger {
+  color: var(--admin-danger);
+  border-color: var(--admin-danger);
+}
+
+.mp-ledger-mark-paid--danger:hover {
+  background: rgba(220, 53, 69, 0.08);
+}
+
 /* Floating action buttons (Financial Ledger quick-add) */
 .admin-fab-group {
   position: fixed;

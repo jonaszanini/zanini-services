@@ -39,6 +39,12 @@ class DashboardController extends Controller
             $query->where('status', $statusFilter);
         }
 
+        $editTransaction = null;
+        $editId = $request->query('edit_id');
+        if ($editId) {
+            $editTransaction = Transaction::find($editId);
+        }
+
         return view('admin.moore-park.dashboard.index', [
             'month' => $month,
             'figures' => $this->splitEngine->calculateForMonth($month),
@@ -48,6 +54,7 @@ class DashboardController extends Controller
             'canInitializeMonth' => $this->monthlyInitialization->hasPendingWorkForMonth($month),
             'guests' => Guest::orderBy('name')->get(),
             'openModal' => old('_modal', $request->query('modal')),
+            'editTransaction' => $editTransaction,
             'partnerConstants' => [
                 'landlord' => Transaction::PARTNER_LANDLORD,
                 'manager' => Transaction::PARTNER_MANAGER,
