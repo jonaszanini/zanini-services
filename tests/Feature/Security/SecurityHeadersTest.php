@@ -46,6 +46,16 @@ class SecurityHeadersTest extends TestCase
         $this->assertStringContainsString("frame-ancestors 'none'", $csp);
     }
 
+    public function test_csp_includes_upgrade_insecure_requests(): void
+    {
+        $response = $this->get('/login');
+
+        $csp = $response->headers->get('Content-Security-Policy');
+
+        $this->assertNotNull($csp);
+        $this->assertStringContainsString('upgrade-insecure-requests', $csp);
+    }
+
     public function test_response_does_not_expose_x_powered_by(): void
     {
         $response = $this->get('/login');
@@ -53,14 +63,17 @@ class SecurityHeadersTest extends TestCase
         $this->assertNull($response->headers->get('X-Powered-By'));
     }
 
-    public function test_hsts_header_in_production(): void
+    public function test_hsts_header_in_production_over_https(): void
     {
         config(['app.env' => 'production']);
 
-        $response = $this->get('/login');
+        // Simulate HTTPS request via X-Forwarded-Proto header (as behind a proxy)
+        $response = $this->get('/login', ['X-Forwarded-Proto' => 'https']);
 
         $response->assertHeader('Strict-Transport-Security');
-        $this->assertStringContainsString('max-age=', $response->headers->get('Strict-Transport-Security'));
+        $hsts = $response->headers->get('Strict-Transport-Security');
+        $this->assertStringContainsString('max-age=31536000', $hsts);
+        $this->assertStringContainsString('includeSubDomains', $hsts);
     }
 
     public function test_hsts_header_absent_in_testing(): void
@@ -70,5 +83,26 @@ class SecurityHeadersTest extends TestCase
         $response = $this->get('/login');
 
         $this->assertNull($response->headers->get('Strict-Transport-Security'));
+    }
+
+    public function test_hsts_header_absent_in_production_over_http(): void
+    {
+        config(['app.env' => 'production']);
+
+        // Plain HTTP request (no HTTPS indicators)
+        $response = $this->get('/login');
+
+        // HSTS should not be sent over HTTP to avoid issues with HTTP-only setups
+        $this->assertNull($response->headers->get('Strict-Transport-Security'));
+    }
+
+    public function test_hsts_header_sent_when_x_forwarded_ssl_is_on(): void
+    {
+        config(['app.env' => 'production']);
+
+        // Some proxies use X-Forwarded-Ssl: on
+        $response = $this->get('/login', ['X-Forwarded-Ssl' => 'on']);
+
+        $response->assertHeader('Strict-Transport-Security');
     }
 }
