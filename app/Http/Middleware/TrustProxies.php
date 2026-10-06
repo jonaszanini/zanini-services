@@ -10,9 +10,18 @@ class TrustProxies extends Middleware
     /**
      * The trusted proxies for this application.
      *
+     * On Hostinger shared hosting (and similar environments), requests pass
+     * through LiteSpeed or a reverse proxy before reaching PHP. Without trusting
+     * these proxies, $request->secure() returns false even for HTTPS requests,
+     * which breaks HSTS and secure cookie handling.
+     *
+     * Using '*' trusts all proxies, which is appropriate for shared hosting where
+     * we don't control or know the proxy IPs. This is safe because we only use
+     * forwarded headers for protocol detection, not for IP-based security.
+     *
      * @var array<int, string>|string|null
      */
-    protected $proxies;
+    protected $proxies = '*';
 
     /**
      * The headers that should be used to detect proxies.

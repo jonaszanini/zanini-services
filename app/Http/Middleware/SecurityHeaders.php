@@ -16,6 +16,10 @@ use Illuminate\Http\Response;
  * CSP nonces allow specific inline scripts (like the theme bootstrap) to
  * execute while blocking unauthorized inline scripts. The nonce is generated
  * once per request and available via app('csp-nonce') or the csp_nonce() helper.
+ *
+ * Note: On Hostinger shared hosting (Apache/LiteSpeed), the server may add its
+ * own headers. We use header_remove() and .htaccess directives to ensure our
+ * headers take precedence. See public/.htaccess for the server-side config.
  */
 class SecurityHeaders
 {
@@ -33,7 +37,11 @@ class SecurityHeaders
 
         $isProduction = config('app.env') === 'production';
 
-        if ($isProduction) {
+        // HSTS should be sent over HTTPS in production. On shared hosting behind
+        // a reverse proxy, $request->secure() may be false even for HTTPS requests
+        // if TrustProxies isn't configured. We check both the env and whether the
+        // request appears to be secure (via the forwarded proto or direct HTTPS).
+        if ($isProduction && $this->isSecureRequest($request)) {
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }
 
@@ -45,9 +53,43 @@ class SecurityHeaders
         $csp = $this->buildContentSecurityPolicy($nonce);
         $response->headers->set('Content-Security-Policy', $csp);
 
+        // Laravel's headers->remove() only removes headers set by the framework.
+        // PHP's own X-Powered-By header must be removed with header_remove().
+        // We also handle this in .htaccess as a defense-in-depth measure.
         $response->headers->remove('X-Powered-By');
+        if (function_exists('header_remove')) {
+            header_remove('X-Powered-By');
+        }
 
         return $response;
+    }
+
+    /**
+     * Check if the request is over HTTPS, accounting for reverse proxies.
+     *
+     * On shared hosting with LiteSpeed/reverse proxy, $request->secure() depends
+     * on TrustProxies being configured. This method also checks common forwarded
+     * headers as a fallback.
+     */
+    protected function isSecureRequest(Request $request): bool
+    {
+        if ($request->secure()) {
+            return true;
+        }
+
+        // Check forwarded headers that proxies commonly set
+        $forwardedProto = $request->header('X-Forwarded-Proto');
+        if ($forwardedProto === 'https') {
+            return true;
+        }
+
+        // LiteSpeed and some CDNs use this header
+        $forwardedSsl = $request->header('X-Forwarded-Ssl');
+        if ($forwardedSsl === 'on') {
+            return true;
+        }
+
+        return false;
     }
 
     protected function buildContentSecurityPolicy(string $nonce): string
@@ -63,6 +105,7 @@ class SecurityHeaders
             "frame-ancestors 'none'",
             "base-uri 'self'",
             "object-src 'none'",
+            "upgrade-insecure-requests",
         ]);
     }
 }

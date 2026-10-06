@@ -21,3 +21,26 @@ DirectoryIndex index.php
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
 </IfModule>
+
+# Security headers - defense in depth alongside SecurityHeaders middleware
+# These directives handle cases where PHP headers alone aren't sufficient
+<IfModule mod_headers.c>
+    # Remove X-Powered-By header that PHP adds by default.
+    # This is set both here AND in PHP (via header_remove) because:
+    # 1. PHP's header is sent before Laravel middleware runs in some configs
+    # 2. Apache/LiteSpeed may cache or add headers at the server level
+    Header always unset X-Powered-By
+    Header unset X-Powered-By
+
+    # Remove any server-level CSP header to prevent conflicts.
+    # Hostinger/shared hosting may set a default "upgrade-insecure-requests" CSP.
+    # Browsers enforce ALL CSP headers, so duplicate CSPs cause the strictest
+    # intersection to be applied. We want only our app's comprehensive CSP.
+    # The app's CSP includes upgrade-insecure-requests along with all other
+    # directives, so removing the server's redundant header is safe.
+    Header always unset Content-Security-Policy "expr=%{REQUEST_URI} =~ m#^/index\.php#"
+    Header unset Content-Security-Policy "expr=%{REQUEST_URI} =~ m#^/index\.php#"
+
+    # Ensure HSTS is not stripped by server caching layers.
+    # The actual HSTS header is set by SecurityHeaders middleware in production.
+</IfModule>
