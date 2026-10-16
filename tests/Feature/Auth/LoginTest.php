@@ -24,7 +24,10 @@ class LoginTest extends TestCase
 
     public function test_login_screen_can_be_rendered(): void
     {
-        $this->get('/login')->assertOk()->assertSee('Sign in');
+        $this->get('/login')
+            ->assertOk()
+            ->assertSee('Sign in')
+            ->assertSee('Remember me');
     }
 
     public function test_admin_can_login_with_correct_credentials(): void
@@ -84,6 +87,25 @@ class LoginTest extends TestCase
     {
         $this->post('/login', [])
             ->assertSessionHasErrors(['username', 'password']);
+    }
+
+    public function test_remember_me_does_not_bypass_the_login_throttle(): void
+    {
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('/login', [
+                'username' => 'admin',
+                'password' => 'wrong-password',
+                'remember' => '1',
+            ]);
+        }
+
+        $this->post('/login', [
+            'username' => 'admin',
+            'password' => 'correct-password',
+            'remember' => '1',
+        ])->assertSessionHasErrors('username');
+
+        $this->assertGuest();
     }
 
     public function test_authenticated_admin_can_logout(): void

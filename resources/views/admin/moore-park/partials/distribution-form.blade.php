@@ -31,6 +31,22 @@
     </div>
 
     <div class="admin-form-group">
+        <label for="draw_received_on">Date received</label>
+        <input
+            id="draw_received_on"
+            name="received_on"
+            type="date"
+            class="admin-input @error('received_on') admin-input--error @enderror"
+            value="{{ old('received_on', now()->format('Y-m-d')) }}"
+            required
+        >
+        <div class="admin-form-help">The day the money actually arrived. The draw still belongs to this month, so a July share can be dated October 13.</div>
+        @error('received_on')
+            <div class="admin-form-error">{{ $message }}</div>
+        @enderror
+    </div>
+
+    <div class="admin-form-group">
         <label for="draw_notes">Notes (optional)</label>
         <input id="draw_notes" name="notes" type="text" class="admin-input" value="{{ old('notes') }}" maxlength="1000">
     </div>

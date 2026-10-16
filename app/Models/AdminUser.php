@@ -22,6 +22,7 @@ class AdminUser implements AuthenticatableContract
 
     protected string $username;
     protected string $passwordHash;
+    protected ?string $rememberToken = null;
 
     public function __construct(string $username, string $passwordHash)
     {
@@ -50,22 +51,21 @@ class AdminUser implements AuthenticatableContract
     }
 
     /**
-     * "Remember me" is intentionally unsupported for the single admin
-     * account to minimise persistent-login attack surface; sessions are
-     * short-lived and re-authentication is cheap for a single user.
+     * Plaintext remember token for the current request only.
+     * The database stores a SHA-256 hash, never this value.
      */
     public function getRememberToken()
     {
-        return null;
+        return $this->rememberToken;
     }
 
     public function setRememberToken($value)
     {
-        // No-op: remember-me tokens are not supported.
+        $this->rememberToken = $value === null || $value === '' ? null : (string) $value;
     }
 
     public function getRememberTokenName()
     {
-        return '';
+        return 'remember_token';
     }
 }

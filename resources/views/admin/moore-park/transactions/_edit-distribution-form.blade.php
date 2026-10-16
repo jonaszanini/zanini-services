@@ -44,7 +44,7 @@
     </div>
 
     <div class="admin-form-group">
-        <label for="edit_distribution_paid_date">Paid date</label>
+        <label for="edit_distribution_paid_date">Date received</label>
         <input
             id="edit_distribution_paid_date"
             name="paid_date"

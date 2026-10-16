@@ -18,6 +18,8 @@ use Illuminate\View\View;
  * - CSRF protection: automatic via the "web" middleware group + @csrf.
  * - Brute-force protection: per (username + IP) lockout via RateLimiter.
  * - Session fixation protection: session ID is regenerated on login.
+ * - Optional remember-me: HttpOnly, SameSite=Lax cookie for 30 days.
+ *   Secure when the session cookie is Secure (production).
  * - Input handling: validated + type-cast; Blade auto-escapes on output.
  */
 class LoginController extends Controller
@@ -29,10 +31,17 @@ class LoginController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $credentials = $request->validate([
+        $validated = $request->validate([
             'username' => ['required', 'string', 'max:190'],
             'password' => ['required', 'string', 'max:190'],
+            'remember' => ['sometimes', 'boolean'],
         ]);
+
+        $credentials = [
+            'username' => $validated['username'],
+            'password' => $validated['password'],
+        ];
+        $remember = $request->boolean('remember');
 
         $throttleKey = $this->throttleKey($request);
         $maxAttempts = (int) config('admin.max_login_attempts', 5);
@@ -45,7 +54,7 @@ class LoginController extends Controller
             ]);
         }
 
-        if (! Auth::guard('web')->attempt($credentials, false)) {
+        if (! Auth::guard('web')->attempt($credentials, $remember)) {
             RateLimiter::hit($throttleKey, (int) config('admin.lockout_seconds', 60));
 
             throw ValidationException::withMessages([

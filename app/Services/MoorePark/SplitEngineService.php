@@ -166,7 +166,7 @@ class SplitEngineService
      *   total pool = 1000 / 0.45 = 2222.22
      *   landlord's 55% cut = 2222.22 - 1000 = 1222.22
      */
-    public function recordManagerDistribution(Carbon $month, float $managerReceivedAmount, ?string $notes = null): array
+    public function recordManagerDistribution(Carbon $month, float $managerReceivedAmount, ?string $notes = null, ?Carbon $receivedOn = null): array
     {
         if ($managerReceivedAmount <= 0) {
             throw new InvalidArgumentException('The received amount must be greater than zero.');
@@ -185,14 +185,16 @@ class SplitEngineService
         $totalPool = round($managerReceivedAmount / $managerPct, 2);
         $landlordAmount = round($totalPool - $managerReceivedAmount, 2);
 
-        return DB::transaction(function () use ($monthStart, $managerReceivedAmount, $landlordAmount, $totalPool, $notes) {
+        $paidAt = $receivedOn ? $receivedOn->copy()->endOfDay() : now();
+
+        return DB::transaction(function () use ($monthStart, $managerReceivedAmount, $landlordAmount, $totalPool, $notes, $paidAt) {
             $manager = Transaction::create([
                 'type' => Transaction::TYPE_DISTRIBUTION,
                 'amount' => $managerReceivedAmount,
                 'expected_amount' => $managerReceivedAmount,
                 'status' => Transaction::STATUS_PAID,
                 'month' => $monthStart,
-                'paid_at' => now(),
+                'paid_at' => $paidAt,
                 'partner' => Transaction::PARTNER_MANAGER,
                 'description' => 'Partner profit distribution - '.Transaction::partnerLabel(Transaction::PARTNER_MANAGER).' share',
                 'notes' => $notes,
@@ -204,7 +206,7 @@ class SplitEngineService
                 'expected_amount' => $landlordAmount,
                 'status' => Transaction::STATUS_PAID,
                 'month' => $monthStart,
-                'paid_at' => now(),
+                'paid_at' => $paidAt,
                 'partner' => Transaction::PARTNER_LANDLORD,
                 'description' => 'Partner profit distribution - '.Transaction::partnerLabel(Transaction::PARTNER_LANDLORD).' share (auto-calculated)',
                 'notes' => $notes,

@@ -43,8 +43,11 @@
         <div class="admin-form-group" id="expense_payment_method_group">
             <label for="expense_payment_method">Paid with</label>
             <select id="expense_payment_method" name="payment_method" class="admin-select">
-                <option value="{{ \App\Models\MoorePark\Transaction::METHOD_ETRANSFER }}" @selected(old('payment_method', \App\Models\MoorePark\Transaction::METHOD_ETRANSFER) === \App\Models\MoorePark\Transaction::METHOD_ETRANSFER)>eTransfer</option>
-                <option value="{{ \App\Models\MoorePark\Transaction::METHOD_CASH }}" @selected(old('payment_method') === \App\Models\MoorePark\Transaction::METHOD_CASH)>Cash</option>
+                @include('admin.moore-park.partials.payment-method-options', [
+                    'selected' => old('payment_method', \App\Models\MoorePark\Transaction::METHOD_ETRANSFER),
+                    'includeBlank' => true,
+                    'type' => \App\Models\MoorePark\Transaction::TYPE_SUPPLY_EXPENSE,
+                ])
             </select>
             @error('payment_method')
                 <div class="admin-form-error">{{ $message }}</div>
@@ -66,6 +69,19 @@
         @enderror
     </div>
 
+
+    <div class="admin-form-group">
+        <label for="expense_category">Category (optional)</label>
+        <select id="expense_category" name="category" class="admin-select">
+            @include('admin.moore-park.partials.expense-category-options', [
+                'selected' => old('category'),
+            ])
+        </select>
+        <div class="admin-form-help">Rentals includes equipment such as a water heater. Leave blank if it doesn't fit.</div>
+        @error('category')
+            <div class="admin-form-error">{{ $message }}</div>
+        @enderror
+    </div>
 
     <div class="admin-form-group">
         <label for="expense_paid_by">Paid by (out of pocket)</label>

@@ -28,6 +28,11 @@ class DashboardController extends Controller
         $this->monthlyInitialization->ensureShortTermRentForMonth($month);
         $typeFilter = (string) $request->query('type', '');
         $statusFilter = (string) $request->query('status', '');
+        $categoryFilter = (string) $request->query('category', '');
+
+        if (! in_array($categoryFilter, Transaction::EXPENSE_CATEGORIES, true)) {
+            $categoryFilter = '';
+        }
 
         $monthStart = $month->copy()->startOfMonth();
         $monthEnd = $monthStart->copy()->endOfMonth();
@@ -42,6 +47,10 @@ class DashboardController extends Controller
 
         if ($statusFilter !== '') {
             $query->where('status', $statusFilter);
+        }
+
+        if ($categoryFilter !== '') {
+            $query->where('category', $categoryFilter);
         }
 
         $editTransaction = null;
@@ -77,6 +86,7 @@ class DashboardController extends Controller
             'transactions' => $query->orderByDesc('due_date')->orderByDesc('id')->paginate(20)->withQueryString(),
             'typeFilter' => $typeFilter,
             'statusFilter' => $statusFilter,
+            'categoryFilter' => $categoryFilter,
             'canInitializeMonth' => $this->monthlyInitialization->hasPendingWorkForMonth($month),
             'canSyncUtilities' => $this->monthlyInitialization->hasMissingUtilitiesForMonth($month),
             'guests' => Guest::active()->orderBy('name')->get(),
@@ -97,17 +107,22 @@ class DashboardController extends Controller
         $validated = $request->validate([
             'month' => ['required', 'date_format:Y-m-d'],
             'amount' => ['required', 'numeric', 'gt:0'],
+            'received_on' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'redirect' => ['nullable', 'in:dashboard,transactions'],
         ]);
 
         $month = Carbon::parse($validated['month']);
+        $receivedOn = ! empty($validated['received_on'])
+            ? Carbon::parse($validated['received_on'])
+            : null;
 
         try {
             $result = $this->splitEngine->recordManagerDistribution(
                 $month,
                 (float) $validated['amount'],
-                $validated['notes'] ?? null
+                $validated['notes'] ?? null,
+                $receivedOn
             );
         } catch (InvalidArgumentException $e) {
             return back()->withErrors(['amount' => $e->getMessage()])->withInput();

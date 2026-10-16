@@ -37,6 +37,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Remember Me
+    |--------------------------------------------------------------------------
+    |
+    | Minutes the remember-me cookie stays valid (30 days). The cookie is
+    | HttpOnly and SameSite=Lax. It is Secure when SESSION_SECURE_COOKIE
+    | is true, which is the production setting.
+    |
+    */
+
+    'remember_minutes' => 60 * 24 * 30,
+
+    /*
+    |--------------------------------------------------------------------------
     | HTTP Cron Token
     |--------------------------------------------------------------------------
     |

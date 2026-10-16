@@ -438,4 +438,122 @@ class LedgerTest extends IntegrationTestCase
             ])
             ->assertRedirect(route('admin.moore-park.dashboard', ['month' => '2026-09-01']));
     }
+
+    public function test_admin_can_log_an_expense_with_a_new_payment_method_and_category(): void
+    {
+        $month = now()->startOfMonth()->format('Y-m-d');
+
+        $this->actingAsAdmin()->post(route('admin.moore-park.transactions.expenses.store'), [
+            'amount' => 89.50,
+            'month' => $month,
+            'description' => 'Water heater rental',
+            'status' => Transaction::STATUS_PAID,
+            'payment_method' => Transaction::METHOD_BILL_PAYMENT,
+            'category' => Transaction::CATEGORY_RENTALS,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('MoorePark_Transactions', [
+            'type' => Transaction::TYPE_SUPPLY_EXPENSE,
+            'description' => 'Water heater rental',
+            'payment_method' => Transaction::METHOD_BILL_PAYMENT,
+            'category' => Transaction::CATEGORY_RENTALS,
+        ]);
+
+        $this->actingAsAdmin()
+            ->get(route('admin.moore-park.dashboard', ['month' => $month]))
+            ->assertOk()
+            ->assertSee('Bill payment')
+            ->assertSee('Credit card')
+            ->assertSee('Debit')
+            ->assertSee('Rentals (e.g. water heater)')
+            ->assertSee('Water heater rental');
+    }
+
+    public function test_expense_category_is_optional_and_filters_the_list(): void
+    {
+        $month = now()->startOfMonth()->format('Y-m-d');
+
+        $this->actingAsAdmin()->post(route('admin.moore-park.transactions.expenses.store'), [
+            'amount' => 25,
+            'month' => $month,
+            'description' => 'Bathroom cleaner',
+            'status' => Transaction::STATUS_PAID,
+            'payment_method' => Transaction::METHOD_DEBIT,
+            'category' => Transaction::CATEGORY_CLEANING,
+        ])->assertRedirect();
+
+        $this->actingAsAdmin()->post(route('admin.moore-park.transactions.expenses.store'), [
+            'amount' => 12,
+            'month' => $month,
+            'description' => 'Uncategorized bulbs',
+            'status' => Transaction::STATUS_PAID,
+            'payment_method' => Transaction::METHOD_CREDIT_CARD,
+        ])->assertRedirect();
+
+        $uncategorized = Transaction::query()->where('description', 'Uncategorized bulbs')->first();
+        $this->assertNull($uncategorized->category);
+        $this->assertSame(Transaction::METHOD_CREDIT_CARD, $uncategorized->payment_method);
+
+        $this->actingAsAdmin()
+            ->get(route('admin.moore-park.dashboard', [
+                'month' => $month,
+                'category' => Transaction::CATEGORY_CLEANING,
+            ]))
+            ->assertOk()
+            ->assertSee('Bathroom cleaner')
+            ->assertDontSee('Uncategorized bulbs');
+    }
+
+    public function test_older_expense_can_keep_a_blank_payment_method(): void
+    {
+        $transaction = Transaction::factory()->create([
+            'type' => Transaction::TYPE_SUPPLY_EXPENSE,
+            'description' => 'Older expense',
+            'amount' => 20,
+            'status' => Transaction::STATUS_PAID,
+            'payment_method' => null,
+            'category' => null,
+            'paid_at' => now(),
+            'month' => now()->startOfMonth(),
+        ]);
+
+        $this->actingAsAdmin()->put(route('admin.moore-park.transactions.expenses.update', $transaction), [
+            'amount' => 20,
+            'month' => now()->format('Y-m-d'),
+            'description' => 'Older expense',
+            'status' => Transaction::STATUS_PAID,
+            'payment_method' => '',
+            'category' => '',
+            'paid_date' => now()->format('Y-m-d'),
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $transaction->refresh();
+
+        $this->assertNull($transaction->payment_method);
+        $this->assertNull($transaction->category);
+    }
+
+    public function test_expense_rejects_an_unknown_payment_method_or_category(): void
+    {
+        $payload = [
+            'amount' => 10,
+            'month' => now()->format('Y-m-d'),
+            'description' => 'Bad expense',
+            'status' => Transaction::STATUS_PAID,
+        ];
+
+        $this->actingAsAdmin()
+            ->from(route('admin.moore-park.dashboard'))
+            ->post(route('admin.moore-park.transactions.expenses.store'), array_merge($payload, [
+                'payment_method' => 'wire',
+            ]))
+            ->assertSessionHasErrors('payment_method');
+
+        $this->actingAsAdmin()
+            ->from(route('admin.moore-park.dashboard'))
+            ->post(route('admin.moore-park.transactions.expenses.store'), array_merge($payload, [
+                'category' => 'payroll',
+            ]))
+            ->assertSessionHasErrors('category');
+    }
 }

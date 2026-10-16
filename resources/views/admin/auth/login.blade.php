@@ -64,6 +64,20 @@
                         </div>
                     </div>
 
+                    <div class="admin-form-group">
+                        <label class="admin-checkbox" for="remember">
+                            <input
+                                id="remember"
+                                name="remember"
+                                type="checkbox"
+                                value="1"
+                                @checked(old('remember'))
+                            >
+                            Remember me
+                        </label>
+                        <div class="admin-form-help">Stay signed in for 30 days on this device. Leave this off on a shared computer.</div>
+                    </div>
+
                     <button type="submit" class="admin-btn admin-btn--primary admin-btn--block">
                         Sign in
                     </button>
