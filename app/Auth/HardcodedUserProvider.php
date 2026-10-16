@@ -2,6 +2,7 @@
 
 namespace App\Auth;
 
+use App\Models\AdminRememberToken;
 use App\Models\AdminUser;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\UserProvider;
@@ -33,13 +34,37 @@ class HardcodedUserProvider implements UserProvider
 
     public function retrieveByToken($identifier, $token)
     {
-        // Remember-me tokens are not supported for the single admin account.
-        return null;
+        if ((int) $identifier !== AdminUser::ID || ! is_string($token) || $token === '') {
+            return null;
+        }
+
+        $row = AdminRememberToken::query()
+            ->where('token_hash', $this->hashRememberToken($token))
+            ->where('expires_at', '>', now())
+            ->first();
+
+        if (! $row) {
+            return null;
+        }
+
+        $user = $this->buildAdminUser();
+        $user->setRememberToken($token);
+
+        return $user;
     }
 
     public function updateRememberToken(Authenticatable $user, $token)
     {
-        // No-op: remember-me tokens are not supported.
+        AdminRememberToken::query()->delete();
+
+        if (! is_string($token) || $token === '') {
+            return;
+        }
+
+        AdminRememberToken::create([
+            'token_hash' => $this->hashRememberToken($token),
+            'expires_at' => now()->addMinutes((int) config('admin.remember_minutes', 60 * 24 * 30)),
+        ]);
     }
 
     public function retrieveByCredentials(array $credentials)
@@ -64,6 +89,11 @@ class HardcodedUserProvider implements UserProvider
         }
 
         return $this->hasher->check($credentials['password'], $user->getAuthPassword());
+    }
+
+    protected function hashRememberToken(string $token): string
+    {
+        return hash('sha256', $token);
     }
 
     protected function buildAdminUser(): AdminUser

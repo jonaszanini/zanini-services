@@ -252,6 +252,14 @@ class TransactionEditDeleteTest extends IntegrationTestCase
         $this->assertEquals(600, (float) $transaction->amount);
         $this->assertSame('2026-09-25', $transaction->paid_at->format('Y-m-d'));
         $this->assertSame('Updated notes', $transaction->notes);
+
+        $this->actingAsAdmin()
+            ->get(route('admin.moore-park.dashboard', [
+                'month' => $transaction->month->format('Y-m-d'),
+            ]))
+            ->assertOk()
+            ->assertSee('Date received')
+            ->assertSee('Received Sep 25, 2026');
     }
 
     // --------------------------------------------------

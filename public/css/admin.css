@@ -591,6 +591,7 @@ p {
   background: var(--admin-input-bg);
   border: 1px solid var(--admin-border);
   border-radius: var(--admin-radius-sm);
+  color-scheme: light;
 }
 
 .admin-textarea {
@@ -692,14 +693,23 @@ p {
 }
 
 /* Checkbox */
-.admin-checkbox {
+.admin-checkbox,
+.admin-form-group label.admin-checkbox {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   min-height: 44px;
+  margin-bottom: 0;
   cursor: pointer;
   font-size: 14px;
+  font-weight: 600;
   color: var(--admin-text);
+}
+
+[data-theme="dark"] .admin-input,
+[data-theme="dark"] .admin-select,
+[data-theme="dark"] .admin-textarea {
+  color-scheme: dark;
 }
 
 .admin-checkbox input[type="checkbox"],

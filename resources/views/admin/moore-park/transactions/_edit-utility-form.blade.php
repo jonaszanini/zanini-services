@@ -44,8 +44,11 @@
     <div class="admin-form-group">
         <label for="edit_utility_payment_method">Paid with</label>
         <select id="edit_utility_payment_method" name="payment_method" class="admin-select">
-            <option value="{{ \App\Models\MoorePark\Transaction::METHOD_ETRANSFER }}" @selected(old('payment_method', $transaction->payment_method) === \App\Models\MoorePark\Transaction::METHOD_ETRANSFER)>eTransfer</option>
-            <option value="{{ \App\Models\MoorePark\Transaction::METHOD_CASH }}" @selected(old('payment_method', $transaction->payment_method) === \App\Models\MoorePark\Transaction::METHOD_CASH)>Cash</option>
+            @include('admin.moore-park.partials.payment-method-options', [
+                'selected' => old('payment_method', $transaction->payment_method),
+                'includeBlank' => true,
+                'type' => \App\Models\MoorePark\Transaction::TYPE_UTILITY_EXPENSE,
+            ])
         </select>
         @error('payment_method')
             <div class="admin-form-error">{{ $message }}</div>

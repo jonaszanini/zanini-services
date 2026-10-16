@@ -212,7 +212,8 @@ class TransactionService
             'description' => ['required', 'string', 'max:255'],
             'paid_by' => ['nullable', 'string', 'in:'.implode(',', Transaction::PARTNERS)],
             'status' => ['required', 'string', 'in:'.implode(',', Transaction::STATUSES)],
-            'payment_method' => ['nullable', 'string', 'in:'.implode(',', Transaction::METHODS)],
+            'payment_method' => ['nullable', 'string', 'in:'.implode(',', Transaction::selectablePaymentMethods(Transaction::TYPE_SUPPLY_EXPENSE))],
+            'category' => ['nullable', 'string', 'in:'.implode(',', Transaction::EXPENSE_CATEGORIES)],
             'paid_date' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'is_owner_cost' => ['nullable', 'boolean'],
@@ -256,11 +257,12 @@ class TransactionService
             'month' => Carbon::parse($data['month'])->startOfMonth(),
             'due_date' => Carbon::parse($data['month'])->startOfMonth(),
             'paid_at' => $paidAt,
-            'payment_method' => $isPaid ? ($data['payment_method'] ?? Transaction::METHOD_ETRANSFER) : null,
+            'payment_method' => self::resolveExpensePaymentMethod($data, $isPaid),
             'paid_by' => $data['paid_by'] ?? null,
             'is_owner_cost' => $isOwnerCost,
             'owner_contribution' => $ownerContribution,
             'description' => $data['description'],
+            'category' => $data['category'] ?? null,
             'notes' => $data['notes'] ?? null,
         ]);
     }
@@ -315,11 +317,12 @@ class TransactionService
             'month' => Carbon::parse($data['month'])->startOfMonth(),
             'due_date' => Carbon::parse($data['month'])->startOfMonth(),
             'paid_at' => $paidAt,
-            'payment_method' => $isPaid ? ($data['payment_method'] ?? Transaction::METHOD_ETRANSFER) : null,
+            'payment_method' => self::resolveExpensePaymentMethod($data, $isPaid),
             'paid_by' => $data['paid_by'] ?? null,
             'is_owner_cost' => $isOwnerCost,
             'owner_contribution' => $ownerContribution,
             'description' => $data['description'],
+            'category' => array_key_exists('category', $data) ? ($data['category'] ?: null) : $transaction->category,
             'notes' => $data['notes'] ?? null,
         ]);
 
@@ -387,7 +390,7 @@ class TransactionService
         $transaction->update([
             'amount' => $data['amount'],
             'paid_at' => $paidAt,
-            'payment_method' => $data['payment_method'] ?? Transaction::METHOD_ETRANSFER,
+            'payment_method' => self::resolveExpensePaymentMethod($data, true),
             'paid_by' => $data['paid_by'] ?? null,
         ]);
 
@@ -444,8 +447,31 @@ class TransactionService
         return [
             'amount' => ['required', 'numeric', 'min:0.01', 'max:99999.99'],
             'paid_date' => ['nullable', 'date'],
-            'payment_method' => ['required', 'string', 'in:'.implode(',', Transaction::METHODS)],
+            'payment_method' => ['nullable', 'string', 'in:'.implode(',', Transaction::selectablePaymentMethods(Transaction::TYPE_UTILITY_EXPENSE))],
             'paid_by' => ['nullable', 'string', 'in:'.implode(',', Transaction::PARTNERS)],
         ];
+    }
+
+    /**
+     * Paid expenses default to eTransfer only when the field is omitted.
+     * An explicit empty value stays null so older rows are not rewritten.
+     */
+    public static function resolveExpensePaymentMethod(array $data, bool $isPaid): ?string
+    {
+        if (! $isPaid) {
+            return null;
+        }
+
+        if (! array_key_exists('payment_method', $data)) {
+            return Transaction::METHOD_ETRANSFER;
+        }
+
+        $method = $data['payment_method'];
+
+        if ($method === null || $method === '') {
+            return null;
+        }
+
+        return $method;
     }
 }

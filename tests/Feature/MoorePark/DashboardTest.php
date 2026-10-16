@@ -52,6 +52,39 @@ class DashboardTest extends IntegrationTestCase
             'partner' => Transaction::PARTNER_LANDLORD,
             'amount' => 1222.22,
         ]);
+
+        $manager = Transaction::query()
+            ->where('type', Transaction::TYPE_DISTRIBUTION)
+            ->where('partner', Transaction::PARTNER_MANAGER)
+            ->first();
+
+        $this->assertSame(now()->toDateString(), $manager->paid_at->toDateString());
+    }
+
+    public function test_partner_draw_can_be_backdated_and_shows_the_received_date(): void
+    {
+        $this->actingAsAdmin()->post(route('admin.moore-park.dashboard.distributions.store'), [
+            'month' => '2026-07-01',
+            'amount' => 450,
+            'received_on' => '2026-10-13',
+            'notes' => 'Whitney e-transfer',
+        ])->assertRedirect();
+
+        $draws = Transaction::query()
+            ->where('type', Transaction::TYPE_DISTRIBUTION)
+            ->whereDate('month', '2026-07-01')
+            ->get();
+
+        $this->assertCount(2, $draws);
+        foreach ($draws as $draw) {
+            $this->assertSame('2026-10-13', $draw->paid_at->toDateString());
+        }
+
+        $this->actingAsAdmin()
+            ->get(route('admin.moore-park.dashboard', ['month' => '2026-07-01']))
+            ->assertOk()
+            ->assertSee('Date received')
+            ->assertSee('Received Oct 13, 2026');
     }
 
     public function test_distribution_requires_a_positive_amount(): void

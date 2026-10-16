@@ -10,6 +10,7 @@
     $monthNavQuery = array_filter([
         'type' => $typeFilter ?: null,
         'status' => $statusFilter ?: null,
+        'category' => ($categoryFilter ?? '') ?: null,
     ]);
 @endphp
 

@@ -58,8 +58,11 @@
         <div class="admin-form-group" id="edit_expense_payment_method_group" @if(old('status', $transaction->status) === 'pending') style="display:none;" @endif>
             <label for="edit_expense_payment_method">Paid with</label>
             <select id="edit_expense_payment_method" name="payment_method" class="admin-select">
-                <option value="{{ \App\Models\MoorePark\Transaction::METHOD_ETRANSFER }}" @selected(old('payment_method', $transaction->payment_method) === \App\Models\MoorePark\Transaction::METHOD_ETRANSFER)>eTransfer</option>
-                <option value="{{ \App\Models\MoorePark\Transaction::METHOD_CASH }}" @selected(old('payment_method', $transaction->payment_method) === \App\Models\MoorePark\Transaction::METHOD_CASH)>Cash</option>
+                @include('admin.moore-park.partials.payment-method-options', [
+                    'selected' => old('payment_method', $transaction->payment_method),
+                    'includeBlank' => true,
+                    'type' => \App\Models\MoorePark\Transaction::TYPE_SUPPLY_EXPENSE,
+                ])
             </select>
             @error('payment_method')
                 <div class="admin-form-error">{{ $message }}</div>
@@ -77,6 +80,19 @@
             value="{{ old('paid_date', $transaction->paid_at ? $transaction->paid_at->format('Y-m-d') : now()->format('Y-m-d')) }}"
         >
         @error('paid_date')
+            <div class="admin-form-error">{{ $message }}</div>
+        @enderror
+    </div>
+
+    <div class="admin-form-group">
+        <label for="edit_expense_category">Category (optional)</label>
+        <select id="edit_expense_category" name="category" class="admin-select">
+            @include('admin.moore-park.partials.expense-category-options', [
+                'selected' => old('category', $transaction->category),
+            ])
+        </select>
+        <div class="admin-form-help">Rentals includes equipment such as a water heater. Leave blank if it doesn't fit.</div>
+        @error('category')
             <div class="admin-form-error">{{ $message }}</div>
         @enderror
     </div>

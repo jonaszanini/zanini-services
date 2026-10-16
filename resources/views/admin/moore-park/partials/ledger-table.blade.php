@@ -1,6 +1,6 @@
 {{--
   Month ledger table + type/status filters.
-  Expects $month, $transactions, $typeFilter, $statusFilter, $canInitializeMonth.
+  Expects $month, $transactions, $typeFilter, $statusFilter, $categoryFilter, $canInitializeMonth.
 --}}
 @php
     $typeLabels = [
@@ -33,6 +33,15 @@
                     @foreach (\App\Models\MoorePark\Transaction::STATUSES as $status)
                         <option value="{{ $status }}" @selected($statusFilter === $status)>{{ ucfirst($status) }}</option>
                     @endforeach
+                </select>
+            </div>
+            <div class="admin-form-group" style="margin-bottom: 0;">
+                <label for="category" class="sr-only">Category</label>
+                <select id="category" name="category" class="admin-select">
+                    @include('admin.moore-park.partials.expense-category-options', [
+                        'selected' => $categoryFilter ?? '',
+                        'blankLabel' => 'All categories',
+                    ])
                 </select>
             </div>
         </div>
@@ -84,6 +93,12 @@
                             @if ($transaction->partner)
                                 <div class="admin-form-help">{{ \App\Models\MoorePark\Transaction::partnerLabel($transaction->partner) }}</div>
                             @endif
+                            @if ($transaction->type === \App\Models\MoorePark\Transaction::TYPE_DISTRIBUTION && $transaction->paid_at)
+                                <div class="admin-form-help">Received {{ $transaction->paid_at->format('M j, Y') }}</div>
+                            @endif
+                            @if ($transaction->category)
+                                <div class="admin-form-help">{{ \App\Models\MoorePark\Transaction::categoryLabel($transaction->category) }}</div>
+                            @endif
                             @if ($transaction->paid_by)
                                 <div class="admin-form-help">Paid by: {{ \App\Models\MoorePark\Transaction::partnerLabel($transaction->paid_by) }}</div>
                             @endif
@@ -118,9 +133,11 @@
                             @endif
                         </td>
                         <td class="mp-ledger-status">
-                            @if ($transaction->isPaid() && $transaction->payment_method)
+                            @if ($transaction->type === \App\Models\MoorePark\Transaction::TYPE_DISTRIBUTION && $transaction->paid_at)
+                                <span class="mp-ledger-status__meta">Received {{ $transaction->paid_at->format('M j, Y') }}</span>
+                            @elseif ($transaction->isPaid() && $transaction->payment_method)
                                 <span class="mp-ledger-status__meta">
-                                    {{ ucfirst($transaction->payment_method) }}
+                                    {{ \App\Models\MoorePark\Transaction::methodLabel($transaction->payment_method) }}
                                     @if ($transaction->paid_at)
                                         &middot; {{ $transaction->paid_at->format('M j, Y') }}
                                     @endif
@@ -176,8 +193,10 @@
                                         <div class="admin-form-group">
                                             <label class="sr-only" for="payment_method_{{ $transaction->id }}">Method</label>
                                             <select id="payment_method_{{ $transaction->id }}" name="payment_method" class="admin-select">
-                                                <option value="{{ \App\Models\MoorePark\Transaction::METHOD_ETRANSFER }}" selected>eTransfer</option>
-                                                <option value="{{ \App\Models\MoorePark\Transaction::METHOD_CASH }}">Cash</option>
+                                                @include('admin.moore-park.partials.payment-method-options', [
+                                                    'selected' => \App\Models\MoorePark\Transaction::METHOD_ETRANSFER,
+                                                    'type' => $transaction->type,
+                                                ])
                                             </select>
                                         </div>
                                         @if (in_array($transaction->type, \App\Models\MoorePark\Transaction::EXPENSE_TYPES, true))

@@ -45,12 +45,61 @@ class Transaction extends Model
 
     public const STATUSES = [self::STATUS_PENDING, self::STATUS_PAID];
 
-    // Payment methods
+    // Payment methods. METHOD_CREDIT is internal (tenant credit), not a
+    // choice on expense forms. Older rows may have a null method.
     public const METHOD_CASH = 'cash';
     public const METHOD_ETRANSFER = 'etransfer';
+    public const METHOD_BILL_PAYMENT = 'bill_payment';
+    public const METHOD_CREDIT_CARD = 'credit_card';
+    public const METHOD_DEBIT = 'debit';
+    public const METHOD_OTHER = 'other';
     public const METHOD_CREDIT = 'credit';
 
-    public const METHODS = [self::METHOD_CASH, self::METHOD_ETRANSFER, self::METHOD_CREDIT];
+    public const METHODS = [
+        self::METHOD_CASH,
+        self::METHOD_ETRANSFER,
+        self::METHOD_BILL_PAYMENT,
+        self::METHOD_CREDIT_CARD,
+        self::METHOD_DEBIT,
+        self::METHOD_OTHER,
+        self::METHOD_CREDIT,
+    ];
+
+    public const METHOD_LABELS = [
+        self::METHOD_CASH => 'Cash',
+        self::METHOD_ETRANSFER => 'eTransfer',
+        self::METHOD_BILL_PAYMENT => 'Bill payment',
+        self::METHOD_CREDIT_CARD => 'Credit card',
+        self::METHOD_DEBIT => 'Debit',
+        self::METHOD_OTHER => 'Other',
+        self::METHOD_CREDIT => 'Credit',
+    ];
+
+    /** Optional expense categories. Null on older rows and uncategorized lines. */
+    public const CATEGORY_UTILITIES = 'utilities';
+    public const CATEGORY_REPAIRS = 'repairs_maintenance';
+    public const CATEGORY_RENTALS = 'rentals';
+    public const CATEGORY_CLEANING = 'cleaning';
+    public const CATEGORY_SUPPLIES = 'supplies';
+    public const CATEGORY_OTHER = 'other';
+
+    public const EXPENSE_CATEGORIES = [
+        self::CATEGORY_UTILITIES,
+        self::CATEGORY_REPAIRS,
+        self::CATEGORY_RENTALS,
+        self::CATEGORY_CLEANING,
+        self::CATEGORY_SUPPLIES,
+        self::CATEGORY_OTHER,
+    ];
+
+    public const CATEGORY_LABELS = [
+        self::CATEGORY_UTILITIES => 'Utilities',
+        self::CATEGORY_REPAIRS => 'Repairs and maintenance',
+        self::CATEGORY_RENTALS => 'Rentals (e.g. water heater)',
+        self::CATEGORY_CLEANING => 'Cleaning',
+        self::CATEGORY_SUPPLIES => 'Supplies',
+        self::CATEGORY_OTHER => 'Other',
+    ];
 
     // Partners (used for `paid_by` and `partner`)
     public const PARTNER_LANDLORD = 'landlord';
@@ -73,6 +122,41 @@ class Transaction extends Model
         return self::PARTNER_LABELS[$partner] ?? ucfirst($partner);
     }
 
+    /**
+     * Methods a person can pick when recording an expense or rent payment.
+     * Tenant credit is applied by the ledger, not chosen on these forms.
+     *
+     * @return array<int, string>
+     */
+    public static function selectablePaymentMethods(?string $type = null): array
+    {
+        $expenseMethods = array_values(array_diff(self::METHODS, [self::METHOD_CREDIT]));
+
+        if ($type === null || in_array($type, self::EXPENSE_TYPES, true)) {
+            return $expenseMethods;
+        }
+
+        return [self::METHOD_ETRANSFER, self::METHOD_CASH];
+    }
+
+    public static function methodLabel(?string $method): string
+    {
+        if ($method === null || $method === '') {
+            return '';
+        }
+
+        return self::METHOD_LABELS[$method] ?? ucfirst(str_replace('_', ' ', $method));
+    }
+
+    public static function categoryLabel(?string $category): string
+    {
+        if ($category === null || $category === '') {
+            return '';
+        }
+
+        return self::CATEGORY_LABELS[$category] ?? ucfirst(str_replace('_', ' ', $category));
+    }
+
     protected $fillable = [
         'type',
         'amount',
@@ -91,6 +175,7 @@ class Transaction extends Model
         'utility_id',
         'guest_id',
         'description',
+        'category',
         'notes',
     ];
 
