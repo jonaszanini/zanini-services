@@ -17,11 +17,51 @@ class TransactionService
             'paid_by' => ['nullable', 'string', 'in:'.implode(',', Transaction::PARTNERS)],
             'etransfer_email_id' => ['nullable', 'exists:MoorePark_EtransferEmails,id'],
             'save_excess_as_credit' => ['nullable', 'boolean'],
+            'record_as' => ['nullable', 'string', 'in:paid,pending_acceptance'],
         ];
+    }
+
+    /**
+     * An empty or omitted e-transfer id never clears a link that is already
+     * stored. Revert is the only path that removes it.
+     */
+    public static function resolveEtransferEmailId(Transaction $transaction, array $data): ?int
+    {
+        $existing = $transaction->etransfer_email_id !== null
+            ? (int) $transaction->etransfer_email_id
+            : null;
+
+        if (! array_key_exists('etransfer_email_id', $data)) {
+            return $existing;
+        }
+
+        $submitted = $data['etransfer_email_id'];
+
+        if ($submitted === null || $submitted === '') {
+            return $existing;
+        }
+
+        return (int) $submitted;
     }
 
     public function markPaid(Transaction $transaction, array $data): Transaction
     {
+        if ($transaction->status === Transaction::STATUS_PENDING_ACCEPTANCE) {
+            throw new \InvalidArgumentException('Use confirm received for an e-transfer that is awaiting acceptance.');
+        }
+
+        $awaitingAcceptance = ($data['record_as'] ?? 'paid') === 'pending_acceptance';
+
+        if ($awaitingAcceptance) {
+            if ($transaction->type !== Transaction::TYPE_RENT_INCOME) {
+                throw new \InvalidArgumentException('Only rent can be marked as pending acceptance.');
+            }
+
+            if (($data['payment_method'] ?? null) !== Transaction::METHOD_ETRANSFER) {
+                throw new \InvalidArgumentException('Pending acceptance is only for e-transfers.');
+            }
+        }
+
         $paidAt = ! empty($data['paid_date'])
             ? Carbon::parse($data['paid_date'])->endOfDay()
             : now();
@@ -37,13 +77,12 @@ class TransactionService
             $expectedAmount = $paidAmount;
         }
 
-        // Determine e-transfer email ID: use provided, keep existing, or clear
-        $etransferEmailId = $data['etransfer_email_id'] ?? $transaction->etransfer_email_id;
+        $etransferEmailId = self::resolveEtransferEmailId($transaction, $data);
 
-        // Duplicate protection: check if this e-transfer is already linked to another paid transaction
+        // Duplicate protection: a sent or accepted e-transfer can only belong to one line.
         if ($etransferEmailId) {
             $existingLink = Transaction::where('etransfer_email_id', $etransferEmailId)
-                ->where('status', Transaction::STATUS_PAID)
+                ->whereIn('status', [Transaction::STATUS_PAID, Transaction::STATUS_PENDING_ACCEPTANCE])
                 ->where('id', '!=', $transaction->id)
                 ->exists();
 
@@ -52,9 +91,14 @@ class TransactionService
             }
         }
 
-        $saveExcessAsCredit = ! empty($data['save_excess_as_credit']);
+        // Don't book tenant credit until the e-transfer is actually accepted.
+        $saveExcessAsCredit = ! empty($data['save_excess_as_credit']) && ! $awaitingAcceptance;
 
-        return DB::transaction(function () use ($transaction, $data, $paidAt, $paidAmount, $dueAmount, $expectedAmount, $etransferEmailId, $saveExcessAsCredit) {
+        $status = $awaitingAcceptance
+            ? Transaction::STATUS_PENDING_ACCEPTANCE
+            : Transaction::STATUS_PAID;
+
+        return DB::transaction(function () use ($transaction, $data, $paidAt, $paidAmount, $dueAmount, $expectedAmount, $etransferEmailId, $saveExcessAsCredit, $status) {
             $excessAmount = 0;
             $rentAmount = $paidAmount;
 
@@ -72,7 +116,7 @@ class TransactionService
             $updateData = [
                 'amount' => $rentAmount,
                 'expected_amount' => $expectedAmount,
-                'status' => Transaction::STATUS_PAID,
+                'status' => $status,
                 'paid_at' => $paidAt,
                 'payment_method' => $data['payment_method'],
                 'etransfer_email_id' => $etransferEmailId,
@@ -135,12 +179,21 @@ class TransactionService
                     'due_date' => $transaction->due_date,
                     'assignment_id' => $transaction->assignment_id,
                     'description' => 'Rent balance remaining',
-                    'notes' => sprintf(
-                        'Balance after partial payment of $%s on %s (original due $%s).',
-                        number_format($paidAmount, 2),
-                        $paidAt->format('Y-m-d'),
-                        number_format($dueAmount, 2)
-                    ),
+                    'notes' => $status === Transaction::STATUS_PAID
+                        ? sprintf(
+                            'Paid $%s of $%s, $%s remaining. Balance after partial payment on %s (original due $%s).',
+                            number_format($paidAmount, 2),
+                            number_format($dueAmount, 2),
+                            number_format($remainder, 2),
+                            $paidAt->format('Y-m-d'),
+                            number_format($dueAmount, 2)
+                        )
+                        : sprintf(
+                            'E-transfer of $%s was sent and is awaiting acceptance. $%s is still pending (original due $%s).',
+                            number_format($paidAmount, 2),
+                            number_format($remainder, 2),
+                            number_format($dueAmount, 2)
+                        ),
                 ]);
             }
 
@@ -159,8 +212,8 @@ class TransactionService
             throw new \InvalidArgumentException('Only rent payments can be reverted.');
         }
 
-        if ($transaction->status !== Transaction::STATUS_PAID) {
-            throw new \InvalidArgumentException('Only paid rent can be reverted.');
+        if (! in_array($transaction->status, [Transaction::STATUS_PAID, Transaction::STATUS_PENDING_ACCEPTANCE], true)) {
+            throw new \InvalidArgumentException('Only paid or pending-acceptance rent can be reverted.');
         }
 
         return DB::transaction(function () use ($transaction) {
@@ -204,6 +257,59 @@ class TransactionService
         });
     }
 
+    /**
+     * The Interac transfer was accepted. The linked e-transfer email stays.
+     */
+    public function confirmRentReceived(Transaction $transaction): Transaction
+    {
+        if ($transaction->type !== Transaction::TYPE_RENT_INCOME) {
+            throw new \InvalidArgumentException('Only rent can be confirmed as received.');
+        }
+
+        if ($transaction->status !== Transaction::STATUS_PENDING_ACCEPTANCE) {
+            throw new \InvalidArgumentException('Only an e-transfer awaiting acceptance can be confirmed.');
+        }
+
+        return DB::transaction(function () use ($transaction) {
+            $transaction->update([
+                'status' => Transaction::STATUS_PAID,
+                'paid_at' => $transaction->paid_at ?? now(),
+            ]);
+
+            $expected = $transaction->expectedAmount();
+            $paid = round((float) $transaction->amount, 2);
+            $remaining = round($expected - $paid, 2);
+
+            if ($remaining < 0.01) {
+                return $transaction->fresh();
+            }
+
+            $balanceQuery = Transaction::query()
+                ->where('type', Transaction::TYPE_RENT_INCOME)
+                ->where('status', Transaction::STATUS_PENDING)
+                ->where('description', 'Rent balance remaining')
+                ->whereDate('month', $transaction->month->toDateString())
+                ->where('id', '!=', $transaction->id);
+
+            if ($transaction->assignment_id) {
+                $balanceQuery->where('assignment_id', $transaction->assignment_id);
+            } else {
+                $balanceQuery->whereNull('assignment_id');
+            }
+
+            $balance = $balanceQuery->orderBy('id')->first();
+
+            if ($balance && ! str_contains((string) $balance->notes, 'Paid $')) {
+                $balance->update([
+                    'notes' => Transaction::formatPartialPhrase($paid, $expected, round((float) $balance->amount, 2))
+                        .'. '.(string) $balance->notes,
+                ]);
+            }
+
+            return $transaction->fresh();
+        });
+    }
+
     public static function expenseValidationRules(): array
     {
         return [
@@ -211,7 +317,7 @@ class TransactionService
             'month' => ['required', 'date_format:Y-m-d'],
             'description' => ['required', 'string', 'max:255'],
             'paid_by' => ['nullable', 'string', 'in:'.implode(',', Transaction::PARTNERS)],
-            'status' => ['required', 'string', 'in:'.implode(',', Transaction::STATUSES)],
+            'status' => ['required', 'string', 'in:'.Transaction::STATUS_PENDING.','.Transaction::STATUS_PAID],
             'payment_method' => ['nullable', 'string', 'in:'.implode(',', Transaction::selectablePaymentMethods(Transaction::TYPE_SUPPLY_EXPENSE))],
             'category' => ['nullable', 'string', 'in:'.implode(',', Transaction::EXPENSE_CATEGORIES)],
             'paid_date' => ['nullable', 'date'],
@@ -359,9 +465,7 @@ class TransactionService
             throw new \InvalidArgumentException('Only distributions can be updated with this method.');
         }
 
-        $paidAt = ! empty($data['paid_date'])
-            ? Carbon::parse($data['paid_date'])->endOfDay()
-            : ($transaction->paid_at ?? now());
+        $paidAt = Carbon::parse($data['paid_date'])->endOfDay();
 
         $transaction->update([
             'amount' => $data['amount'],
@@ -437,7 +541,7 @@ class TransactionService
         return [
             'amount' => ['required', 'numeric', 'min:0.01', 'max:99999.99'],
             'month' => ['required', 'date_format:Y-m-d'],
-            'paid_date' => ['nullable', 'date'],
+            'paid_date' => ['required', 'date'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ];
     }

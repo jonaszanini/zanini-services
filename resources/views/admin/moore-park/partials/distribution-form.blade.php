@@ -11,13 +11,14 @@
     <input type="hidden" name="month" value="{{ old('month', $monthValue) }}">
     <input type="hidden" name="redirect" value="{{ $redirect }}">
 
-    <p class="admin-form-help" style="margin-top: 0;">
-        Enter the amount <strong>{{ \App\Models\MoorePark\Transaction::partnerLabel(\App\Models\MoorePark\Transaction::PARTNER_MANAGER) }}</strong> actually received from {{ \App\Models\MoorePark\Transaction::partnerLabel(\App\Models\MoorePark\Transaction::PARTNER_LANDLORD) }}.
-        {{ \App\Models\MoorePark\Transaction::partnerLabel(\App\Models\MoorePark\Transaction::PARTNER_LANDLORD) }}'s matching share is calculated automatically from the split percentage.
-    </p>
-
     <div class="admin-form-group">
-        <label for="draw_amount">{{ \App\Models\MoorePark\Transaction::partnerLabel(\App\Models\MoorePark\Transaction::PARTNER_MANAGER) }} received amount (CAD)</label>
+        <div class="admin-label-row">
+            <label for="draw_amount">{{ \App\Models\MoorePark\Transaction::partnerLabel(\App\Models\MoorePark\Transaction::PARTNER_MANAGER) }} received amount (CAD)</label>
+            @include('admin.partials.info-tip', [
+                'label' => 'How a partner draw is calculated',
+                'text' => 'Enter the amount '. \App\Models\MoorePark\Transaction::partnerLabel(\App\Models\MoorePark\Transaction::PARTNER_MANAGER) .' actually received from '. \App\Models\MoorePark\Transaction::partnerLabel(\App\Models\MoorePark\Transaction::PARTNER_LANDLORD) .'. '. \App\Models\MoorePark\Transaction::partnerLabel(\App\Models\MoorePark\Transaction::PARTNER_LANDLORD) ."'s matching share is calculated automatically from the split percentage.",
+            ])
+        </div>
         @include('admin.partials.currency-input', [
             'name' => 'amount',
             'id' => 'draw_amount',
@@ -31,16 +32,21 @@
     </div>
 
     <div class="admin-form-group">
-        <label for="draw_received_on">Date received</label>
+        <div class="admin-label-row">
+            <label for="draw_received_on">Date received</label>
+            @include('admin.partials.info-tip', [
+                'label' => 'About date received',
+                'text' => 'The day the money actually arrived. The draw still belongs to this month, so a July share can be dated October 13. This date is required so a late payment is not saved as today.',
+            ])
+        </div>
         <input
             id="draw_received_on"
             name="received_on"
             type="date"
             class="admin-input @error('received_on') admin-input--error @enderror"
-            value="{{ old('received_on', now()->format('Y-m-d')) }}"
+            value="{{ old('received_on') }}"
             required
         >
-        <div class="admin-form-help">The day the money actually arrived. The draw still belongs to this month, so a July share can be dated October 13.</div>
         @error('received_on')
             <div class="admin-form-error">{{ $message }}</div>
         @enderror

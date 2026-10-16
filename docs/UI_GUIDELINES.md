@@ -69,7 +69,8 @@ All interactive controls (`.admin-btn`, `.admin-input`, `.admin-select`,
 | `.admin-fab-group`, `.admin-fab`, `.admin-fab--secondary` | Fixed bottom-right floating action buttons (quick-add actions on the Ledger) |
 | `.admin-modal`, `__backdrop`, `__dialog`, `__header`, `__title`, `__close`, `__body` | Overlay dialogs opened by `[data-modal-open]`; see `x-admin-modal` |
 | `.mp-ledger-table`, `.mp-ledger-row--*`, `.mp-ledger-status`, `.mp-ledger-status__meta`, `.mp-ledger-mark-paid` | Compact ledger rows; payment method/date sits on one line in front of the status badge |
-| `.admin-badge--paid`/`--pending`/`--held`/`--applied`/`--refunded`/`--occupied`/`--vacant`/`--ended` | Extra status badge colors beyond active/archived |
+| `.admin-badge--paid`/`--pending`/`--pending-acceptance`/`--held`/`--applied`/`--refunded`/`--occupied`/`--vacant`/`--ended` | Extra status badge colors beyond active/archived. Pending acceptance uses the primary soft/primary pair so it stays distinct from amber pending and green paid in both themes. |
+| `.admin-info`, `.admin-info__button`, `.admin-info__panel` | Click-to-open help icon. Use `@include('admin.partials.info-tip', ['text' => '...'])` instead of an inline help paragraph. |
 
 ## Layout structure
 

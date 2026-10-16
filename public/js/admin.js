@@ -713,6 +713,84 @@
     });
   }
 
+  function closeInfoTips(except) {
+    document.querySelectorAll("[data-info-tip]").forEach(function (root) {
+      if (except && root === except) {
+        return;
+      }
+
+      var button = root.querySelector("[data-info-tip-button]");
+      var panel = root.querySelector("[data-info-tip-panel]");
+
+      if (button) {
+        button.setAttribute("aria-expanded", "false");
+      }
+
+      if (panel) {
+        panel.hidden = true;
+      }
+    });
+  }
+
+  function initInfoTips() {
+    document.querySelectorAll("[data-info-tip]").forEach(function (root) {
+      var button = root.querySelector("[data-info-tip-button]");
+      var panel = root.querySelector("[data-info-tip-panel]");
+
+      if (!button || !panel) {
+        return;
+      }
+
+      button.addEventListener("click", function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+
+        var open = button.getAttribute("aria-expanded") === "true";
+        closeInfoTips(root);
+
+        button.setAttribute("aria-expanded", open ? "false" : "true");
+        panel.hidden = open;
+      });
+
+      panel.addEventListener("click", function (event) {
+        event.stopPropagation();
+      });
+    });
+
+    document.addEventListener("click", function () {
+      closeInfoTips();
+    });
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") {
+        closeInfoTips();
+      }
+    });
+  }
+
+  function initPendingAcceptanceToggle() {
+    document.querySelectorAll("[data-pending-acceptance]").forEach(function (button) {
+      var form = button.closest("form");
+
+      if (!form) {
+        return;
+      }
+
+      var method = form.querySelector("[name='payment_method']");
+
+      if (!method) {
+        return;
+      }
+
+      function refresh() {
+        button.disabled = method.value !== "etransfer";
+      }
+
+      method.addEventListener("change", refresh);
+      refresh();
+    });
+  }
+
   function initVariableAmountToggle() {
     var checkbox = document.querySelector("[data-variable-amount]");
     var group = document.querySelector("[data-fixed-amount-group]");
@@ -740,5 +818,7 @@
     initConfirmForms();
     initExpenseFormToggles();
     initVariableAmountToggle();
+    initInfoTips();
+    initPendingAcceptanceToggle();
   });
 })();

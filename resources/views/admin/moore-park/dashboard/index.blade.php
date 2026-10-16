@@ -56,6 +56,9 @@
                         + {{ $fmt($figures['short_stay_income']) }} short stays
                     @endif
                 </div>
+                @if (($figures['partial_rent_remaining'] ?? 0) >= 0.01)
+                    <div class="admin-stat__sub">Paid {{ $fmt($figures['partial_rent_paid']) }} of {{ $fmt($figures['partial_rent_expected']) }}, {{ $fmt($figures['partial_rent_remaining']) }} remaining</div>
+                @endif
             </div>
             <div class="admin-stat">
                 <div class="admin-stat__label">Estimated Expenses</div>

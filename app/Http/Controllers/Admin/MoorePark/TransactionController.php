@@ -70,21 +70,36 @@ class TransactionController extends Controller
         $validated = $request->validate(TransactionService::markPaidValidationRules());
 
         try {
-            $this->transactions->markPaid($transaction, $validated);
+            $updated = $this->transactions->markPaid($transaction, $validated);
         } catch (\InvalidArgumentException $e) {
             return back()->withErrors(['amount' => $e->getMessage()])->withInput();
         }
 
-        return $this->backToDashboard($transaction, 'Marked as paid.');
+        $message = $updated->status === Transaction::STATUS_PENDING_ACCEPTANCE
+            ? 'Marked as pending acceptance. It stays out of paid totals until you confirm it was received.'
+            : 'Marked as paid.';
+
+        return $this->backToDashboard($transaction, $message);
+    }
+
+    public function confirmReceived(Transaction $transaction): RedirectResponse
+    {
+        try {
+            $this->transactions->confirmRentReceived($transaction);
+        } catch (\InvalidArgumentException $e) {
+            return $this->backToDashboard($transaction, $e->getMessage(), 'flash_error');
+        }
+
+        return $this->backToDashboard($transaction, 'E-transfer confirmed as received.');
     }
 
     public function revertPaid(Transaction $transaction): RedirectResponse
     {
         if (
             $transaction->type !== Transaction::TYPE_RENT_INCOME
-            || $transaction->status !== Transaction::STATUS_PAID
+            || ! in_array($transaction->status, [Transaction::STATUS_PAID, Transaction::STATUS_PENDING_ACCEPTANCE], true)
         ) {
-            return $this->backToDashboard($transaction, 'Only paid rent can be reverted.', 'flash_error');
+            return $this->backToDashboard($transaction, 'Only paid or pending-acceptance rent can be reverted.', 'flash_error');
         }
 
         $this->transactions->revertRentPayment($transaction);

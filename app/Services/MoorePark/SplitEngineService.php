@@ -120,6 +120,19 @@ class SplitEngineService
                 ->sum('amount'),
         ];
 
+        $partialRentLines = $transactions->filter(function (Transaction $transaction) {
+            if ($transaction->type !== Transaction::TYPE_RENT_INCOME || $transaction->status !== Transaction::STATUS_PAID) {
+                return false;
+            }
+
+            return round($transaction->expectedAmount() - (float) $transaction->amount, 2) >= 0.01;
+        });
+
+        $partialRentPaid = round((float) $partialRentLines->sum('amount'), 2);
+        $partialRentExpected = round($partialRentLines->sum(function (Transaction $transaction) {
+            return $transaction->expectedAmount();
+        }), 2);
+
         $remainingToDistribute = [
             Transaction::PARTNER_LANDLORD => round($totalShare[Transaction::PARTNER_LANDLORD] - $distributed[Transaction::PARTNER_LANDLORD], 2),
             Transaction::PARTNER_MANAGER => round($totalShare[Transaction::PARTNER_MANAGER] - $distributed[Transaction::PARTNER_MANAGER], 2),
@@ -154,6 +167,9 @@ class SplitEngineService
             ],
             'short_stay_income' => round($shortStayIncome, 2),
             'short_stay_payouts' => $shortStayPayouts,
+            'partial_rent_paid' => $partialRentPaid,
+            'partial_rent_expected' => $partialRentExpected,
+            'partial_rent_remaining' => round($partialRentExpected - $partialRentPaid, 2),
         ];
     }
 
@@ -185,7 +201,11 @@ class SplitEngineService
         $totalPool = round($managerReceivedAmount / $managerPct, 2);
         $landlordAmount = round($totalPool - $managerReceivedAmount, 2);
 
-        $paidAt = $receivedOn ? $receivedOn->copy()->endOfDay() : now();
+        if ($receivedOn === null) {
+            throw new InvalidArgumentException('Date received is required.');
+        }
+
+        $paidAt = $receivedOn->copy()->endOfDay();
 
         return DB::transaction(function () use ($monthStart, $managerReceivedAmount, $landlordAmount, $totalPool, $notes, $paidAt) {
             $manager = Transaction::create([

@@ -37,6 +37,7 @@ class DashboardTest extends IntegrationTestCase
         $response = $this->actingAsAdmin()->post(route('admin.moore-park.dashboard.distributions.store'), [
             'month' => now()->startOfMonth()->format('Y-m-d'),
             'amount' => 1000,
+            'received_on' => '2026-08-20',
         ]);
 
         $response->assertRedirect();
@@ -58,7 +59,29 @@ class DashboardTest extends IntegrationTestCase
             ->where('partner', Transaction::PARTNER_MANAGER)
             ->first();
 
-        $this->assertSame(now()->toDateString(), $manager->paid_at->toDateString());
+        $this->assertSame('2026-08-20', $manager->paid_at->toDateString());
+    }
+
+    public function test_partner_draw_date_received_is_required_and_starts_empty(): void
+    {
+        $html = $this->actingAsAdmin()
+            ->get(route('admin.moore-park.dashboard'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertMatchesRegularExpression('/id="draw_received_on"[^>]*required/', $html);
+        $this->assertDoesNotMatchRegularExpression('/id="draw_received_on"[^>]*value="\d{4}-\d{2}-\d{2}"/', $html);
+
+        $this->actingAsAdmin()
+            ->post(route('admin.moore-park.dashboard.distributions.store'), [
+                'month' => now()->startOfMonth()->format('Y-m-d'),
+                'amount' => 1000,
+            ])
+            ->assertSessionHasErrors('received_on');
+
+        $this->assertDatabaseMissing('MoorePark_Transactions', [
+            'type' => Transaction::TYPE_DISTRIBUTION,
+        ]);
     }
 
     public function test_partner_draw_can_be_backdated_and_shows_the_received_date(): void
@@ -80,11 +103,13 @@ class DashboardTest extends IntegrationTestCase
             $this->assertSame('2026-10-13', $draw->paid_at->toDateString());
         }
 
-        $this->actingAsAdmin()
+        $dashboard = $this->actingAsAdmin()
             ->get(route('admin.moore-park.dashboard', ['month' => '2026-07-01']))
             ->assertOk()
             ->assertSee('Date received')
-            ->assertSee('Received Oct 13, 2026');
+            ->assertSee('Whitney e-transfer');
+
+        $this->assertSame(2, substr_count($dashboard->getContent(), 'Received Oct 13, 2026'));
     }
 
     public function test_distribution_requires_a_positive_amount(): void

@@ -39,11 +39,23 @@ class Transaction extends Model
         self::TYPE_GUEST_REFUND,
     ];
 
-    // Status
+    // Status. pending_acceptance is an e-transfer that was sent but not
+    // accepted yet. It must not be treated as paid.
     public const STATUS_PENDING = 'pending';
     public const STATUS_PAID = 'paid';
+    public const STATUS_PENDING_ACCEPTANCE = 'pending_acceptance';
 
-    public const STATUSES = [self::STATUS_PENDING, self::STATUS_PAID];
+    public const STATUSES = [
+        self::STATUS_PENDING,
+        self::STATUS_PENDING_ACCEPTANCE,
+        self::STATUS_PAID,
+    ];
+
+    public const STATUS_LABELS = [
+        self::STATUS_PENDING => 'Pending',
+        self::STATUS_PENDING_ACCEPTANCE => 'Pending acceptance',
+        self::STATUS_PAID => 'Paid',
+    ];
 
     // Payment methods. METHOD_CREDIT is internal (tenant credit), not a
     // choice on expense forms. Older rows may have a null method.
@@ -157,6 +169,25 @@ class Transaction extends Model
         return self::CATEGORY_LABELS[$category] ?? ucfirst(str_replace('_', ' ', $category));
     }
 
+    public static function statusLabel(?string $status): string
+    {
+        if ($status === null || $status === '') {
+            return '';
+        }
+
+        return self::STATUS_LABELS[$status] ?? ucfirst(str_replace('_', ' ', $status));
+    }
+
+    public static function formatPartialPhrase(float $paid, float $expected, float $remaining): string
+    {
+        return sprintf(
+            'Paid $%s of $%s, $%s remaining',
+            number_format($paid, 2),
+            number_format($expected, 2),
+            number_format($remaining, 2)
+        );
+    }
+
     protected $fillable = [
         'type',
         'amount',
@@ -212,6 +243,59 @@ class Transaction extends Model
     public function isPaid(): bool
     {
         return $this->status === self::STATUS_PAID;
+    }
+
+    public function isPendingAcceptance(): bool
+    {
+        return $this->status === self::STATUS_PENDING_ACCEPTANCE;
+    }
+
+    public function statusBadgeClass(): string
+    {
+        if ($this->status === self::STATUS_PENDING_ACCEPTANCE) {
+            return 'admin-badge admin-badge--pending-acceptance';
+        }
+
+        return 'admin-badge admin-badge--'.$this->status;
+    }
+
+    /**
+     * "Paid $X of $Y, $Z remaining" for a partial rent payment.
+     * Pending-acceptance money is not paid, so it does not get this phrase.
+     */
+    public function partialPaymentPhrase(): ?string
+    {
+        if ($this->type !== self::TYPE_RENT_INCOME) {
+            return null;
+        }
+
+        if ($this->status === self::STATUS_PAID) {
+            $expected = $this->expectedAmount();
+            $paid = round((float) $this->amount, 2);
+            $remaining = round($expected - $paid, 2);
+
+            if ($remaining >= 0.01) {
+                return self::formatPartialPhrase($paid, $expected, $remaining);
+            }
+        }
+
+        if ($this->status !== self::STATUS_PENDING || ! is_string($this->notes) || $this->notes === '') {
+            return null;
+        }
+
+        if (preg_match('/Paid \$([\d,]+\.\d{2}) of \$([\d,]+\.\d{2}), \$([\d,]+\.\d{2}) remaining/', $this->notes, $matches)) {
+            return 'Paid $'.$matches[1].' of $'.$matches[2].', $'.$matches[3].' remaining';
+        }
+
+        if (preg_match('/partial payment of \$([\d,]+\.\d{2}).*\(original due \$([\d,]+\.\d{2})\)/', $this->notes, $matches)) {
+            $paid = (float) str_replace(',', '', $matches[1]);
+            $expected = (float) str_replace(',', '', $matches[2]);
+            $remaining = round((float) $this->amount, 2);
+
+            return self::formatPartialPhrase($paid, $expected, $remaining);
+        }
+
+        return null;
     }
 
     public function isIncome(): bool
