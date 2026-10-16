@@ -45,6 +45,10 @@ class DashboardController extends Controller
             $query->where('type', $typeFilter);
         }
 
+        if (! in_array($statusFilter, Transaction::STATUSES, true)) {
+            $statusFilter = '';
+        }
+
         if ($statusFilter !== '') {
             $query->where('status', $statusFilter);
         }
@@ -107,15 +111,13 @@ class DashboardController extends Controller
         $validated = $request->validate([
             'month' => ['required', 'date_format:Y-m-d'],
             'amount' => ['required', 'numeric', 'gt:0'],
-            'received_on' => ['nullable', 'date'],
+            'received_on' => ['required', 'date'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'redirect' => ['nullable', 'in:dashboard,transactions'],
         ]);
 
         $month = Carbon::parse($validated['month']);
-        $receivedOn = ! empty($validated['received_on'])
-            ? Carbon::parse($validated['received_on'])
-            : null;
+        $receivedOn = Carbon::parse($validated['received_on']);
 
         try {
             $result = $this->splitEngine->recordManagerDistribution(

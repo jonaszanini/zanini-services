@@ -619,6 +619,75 @@ p {
   color: var(--admin-muted);
 }
 
+.admin-label-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 6px;
+}
+
+.admin-label-row > label {
+  margin-bottom: 0;
+}
+
+.admin-info {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.admin-info__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--admin-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--admin-radius-sm);
+  cursor: pointer;
+}
+
+.admin-info__button:hover,
+.admin-info__button[aria-expanded="true"] {
+  color: var(--admin-text);
+  background: var(--admin-btn-hover);
+}
+
+.admin-info__button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--admin-primary-ring);
+}
+
+.admin-info__panel {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  left: 0;
+  width: min(260px, 70vw);
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.45;
+  text-align: left;
+  color: var(--admin-text);
+  background: var(--admin-surface-elevated);
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-sm);
+  box-shadow: var(--admin-shadow-md);
+}
+
+.admin-info--end .admin-info__panel {
+  left: auto;
+  right: 0;
+}
+
+.admin-info__panel[hidden] {
+  display: none;
+}
+
 .admin-form-error {
   margin-top: 6px;
   font-size: 12px;
@@ -835,6 +904,11 @@ p {
   color: var(--admin-warning-text);
 }
 
+.admin-badge--pending-acceptance {
+  background: var(--admin-primary-soft);
+  color: var(--admin-primary);
+}
+
 .admin-badge--refunded,
 .admin-badge--ended,
 .admin-badge--vacant {
@@ -901,6 +975,41 @@ p {
   margin-right: 8px;
   font-size: 12px;
   color: var(--admin-muted);
+}
+
+.mp-ledger-pay-form {
+  margin-top: 8px;
+  min-width: 220px;
+}
+
+.mp-ledger-note {
+  margin: 2px 0 0;
+  max-width: 36ch;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--admin-muted);
+}
+
+.mp-ledger-note__summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--admin-muted);
+  cursor: pointer;
+}
+
+.mp-ledger-note__summary::-webkit-details-marker {
+  display: none;
+}
+
+.mp-ledger-note[open] .mp-ledger-note__short {
+  display: none;
+}
+
+.mp-ledger-note__full {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .mp-ledger-table tbody tr:hover {

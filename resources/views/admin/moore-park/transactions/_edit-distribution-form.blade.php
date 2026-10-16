@@ -11,12 +11,14 @@
     @method('PUT')
     <input type="hidden" name="_modal" value="edit-distribution">
 
-    <p class="admin-form-help" style="margin-top: 0;">
-        Editing {{ $partnerName }}'s distribution. Note: changing one partner's distribution does not automatically update the other.
-    </p>
-
     <div class="admin-form-group">
-        <label for="edit_distribution_amount">Amount (CAD)</label>
+        <div class="admin-label-row">
+            <label for="edit_distribution_amount">Amount (CAD)</label>
+            @include('admin.partials.info-tip', [
+                'label' => 'About editing one distribution',
+                'text' => 'Editing '.$partnerName."'s distribution. Changing one partner's distribution does not automatically update the other.",
+            ])
+        </div>
         @include('admin.partials.currency-input', [
             'name' => 'amount',
             'id' => 'edit_distribution_amount',
@@ -44,13 +46,20 @@
     </div>
 
     <div class="admin-form-group">
-        <label for="edit_distribution_paid_date">Date received</label>
+        <div class="admin-label-row">
+            <label for="edit_distribution_paid_date">Date received</label>
+            @include('admin.partials.info-tip', [
+                'label' => 'About date received',
+                'text' => 'The day the money actually arrived. Required, and it is not filled in for you.',
+            ])
+        </div>
         <input
             id="edit_distribution_paid_date"
             name="paid_date"
             type="date"
             class="admin-input @error('paid_date') admin-input--error @enderror"
-            value="{{ old('paid_date', $transaction->paid_at ? $transaction->paid_at->format('Y-m-d') : now()->format('Y-m-d')) }}"
+            value="{{ old('paid_date', $transaction->paid_at ? $transaction->paid_at->format('Y-m-d') : '') }}"
+            required
         >
         @error('paid_date')
             <div class="admin-form-error">{{ $message }}</div>

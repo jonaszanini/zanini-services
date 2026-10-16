@@ -253,13 +253,38 @@ class TransactionEditDeleteTest extends IntegrationTestCase
         $this->assertSame('2026-09-25', $transaction->paid_at->format('Y-m-d'));
         $this->assertSame('Updated notes', $transaction->notes);
 
-        $this->actingAsAdmin()
+        $dashboard = $this->actingAsAdmin()
             ->get(route('admin.moore-park.dashboard', [
                 'month' => $transaction->month->format('Y-m-d'),
             ]))
             ->assertOk()
             ->assertSee('Date received')
-            ->assertSee('Received Sep 25, 2026');
+            ->assertSee('Updated notes');
+
+        $this->assertSame(1, substr_count($dashboard->getContent(), 'Received Sep 25, 2026'));
+    }
+
+    public function test_distribution_edit_requires_a_received_date(): void
+    {
+        $transaction = Transaction::factory()->create([
+            'type' => Transaction::TYPE_DISTRIBUTION,
+            'amount' => 500,
+            'partner' => Transaction::PARTNER_MANAGER,
+            'status' => Transaction::STATUS_PAID,
+            'paid_at' => '2026-09-01',
+            'month' => now()->startOfMonth(),
+        ]);
+
+        $this->actingAsAdmin()->put(route('admin.moore-park.transactions.distributions.update', $transaction), [
+            'amount' => 600,
+            'month' => now()->format('Y-m-d'),
+            'notes' => 'Missing date',
+        ])->assertSessionHasErrors('paid_date');
+
+        $transaction->refresh();
+
+        $this->assertEquals(500, (float) $transaction->amount);
+        $this->assertSame('2026-09-01', $transaction->paid_at->format('Y-m-d'));
     }
 
     // --------------------------------------------------

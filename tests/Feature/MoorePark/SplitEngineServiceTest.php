@@ -25,7 +25,7 @@ class SplitEngineServiceTest extends IntegrationTestCase
         // total pool = 1000 / 0.45 = 2222.22, landlord = 1222.22.
         $month = Carbon::create(2026, 8, 1);
 
-        $result = $this->splitEngine->recordManagerDistribution($month, 1000.00);
+        $result = $this->splitEngine->recordManagerDistribution($month, 1000.00, null, Carbon::parse('2026-08-20'));
 
         $this->assertEquals(2222.22, $result['total_pool']);
         $this->assertEquals(1222.22, $result['landlord_amount']);

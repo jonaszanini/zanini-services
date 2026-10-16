@@ -434,6 +434,7 @@ class LedgerTest extends IntegrationTestCase
             ->post(route('admin.moore-park.dashboard.distributions.store'), [
                 'month' => '2026-09-01',
                 'amount' => 100,
+                'received_on' => '2026-10-13',
                 'redirect' => 'transactions',
             ])
             ->assertRedirect(route('admin.moore-park.dashboard', ['month' => '2026-09-01']));

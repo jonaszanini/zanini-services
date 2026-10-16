@@ -31,7 +31,7 @@
                 <select id="status" name="status" class="admin-select">
                     <option value="">All statuses</option>
                     @foreach (\App\Models\MoorePark\Transaction::STATUSES as $status)
-                        <option value="{{ $status }}" @selected($statusFilter === $status)>{{ ucfirst($status) }}</option>
+                        <option value="{{ $status }}" @selected($statusFilter === $status)>{{ \App\Models\MoorePark\Transaction::statusLabel($status) }}</option>
                     @endforeach
                 </select>
             </div>
@@ -93,8 +93,24 @@
                             @if ($transaction->partner)
                                 <div class="admin-form-help">{{ \App\Models\MoorePark\Transaction::partnerLabel($transaction->partner) }}</div>
                             @endif
-                            @if ($transaction->type === \App\Models\MoorePark\Transaction::TYPE_DISTRIBUTION && $transaction->paid_at)
-                                <div class="admin-form-help">Received {{ $transaction->paid_at->format('M j, Y') }}</div>
+                            @if ($transaction->type === \App\Models\MoorePark\Transaction::TYPE_DISTRIBUTION && filled($transaction->notes))
+                                @php
+                                    $drawNotes = $transaction->notes;
+                                    $drawNotesShort = \Illuminate\Support\Str::limit($drawNotes, 80);
+                                @endphp
+                                @if ($drawNotesShort !== $drawNotes)
+                                    <details class="mp-ledger-note">
+                                        <summary class="mp-ledger-note__summary" title="{{ $drawNotes }}">
+                                            <span class="mp-ledger-note__short">{{ $drawNotesShort }}</span>
+                                        </summary>
+                                        <span class="mp-ledger-note__full">{{ $drawNotes }}</span>
+                                    </details>
+                                @else
+                                    <div class="mp-ledger-note" title="{{ $drawNotes }}">{{ $drawNotes }}</div>
+                                @endif
+                            @endif
+                            @if ($phrase = $transaction->partialPaymentPhrase())
+                                <div class="mp-ledger-note">{{ $phrase }}</div>
                             @endif
                             @if ($transaction->category)
                                 <div class="admin-form-help">{{ \App\Models\MoorePark\Transaction::categoryLabel($transaction->category) }}</div>
@@ -135,6 +151,16 @@
                         <td class="mp-ledger-status">
                             @if ($transaction->type === \App\Models\MoorePark\Transaction::TYPE_DISTRIBUTION && $transaction->paid_at)
                                 <span class="mp-ledger-status__meta">Received {{ $transaction->paid_at->format('M j, Y') }}</span>
+                            @elseif ($transaction->isPendingAcceptance())
+                                <span class="mp-ledger-status__meta">
+                                    eTransfer
+                                    @if ($transaction->paid_at)
+                                        &middot; Sent {{ $transaction->paid_at->format('M j, Y') }}
+                                    @endif
+                                    @if ($transaction->etransferEmail)
+                                        &middot; <span title="E-transfer: {{ $transaction->etransferEmail->email }}">{{ $transaction->etransferEmail->label ?? $transaction->etransferEmail->email }}</span>
+                                    @endif
+                                </span>
                             @elseif ($transaction->isPaid() && $transaction->payment_method)
                                 <span class="mp-ledger-status__meta">
                                     {{ \App\Models\MoorePark\Transaction::methodLabel($transaction->payment_method) }}
@@ -146,17 +172,24 @@
                                     @endif
                                 </span>
                             @endif
-                            <span class="admin-badge admin-badge--{{ $transaction->status }}">{{ ucfirst($transaction->status) }}</span>
+                            <span class="{{ $transaction->statusBadgeClass() }}">{{ \App\Models\MoorePark\Transaction::statusLabel($transaction->status) }}</span>
                         </td>
                         <td>
                             @if ($transaction->status === \App\Models\MoorePark\Transaction::STATUS_PENDING)
                                 <details>
                                     <summary class="mp-ledger-mark-paid">Mark Paid</summary>
-                                    <form method="POST" action="{{ route('admin.moore-park.transactions.mark-paid', $transaction) }}" style="margin-top:8px; min-width: 220px;">
+                                    <form method="POST" action="{{ route('admin.moore-park.transactions.mark-paid', $transaction) }}" class="mp-ledger-pay-form">
                                         @csrf
                                         <div class="admin-form-group">
                                             @if ($transaction->type === \App\Models\MoorePark\Transaction::TYPE_RENT_INCOME)
-                                                <label for="amount_{{ $transaction->id }}">Amount actually paid (CAD)</label>
+                                                <div class="admin-label-row">
+                                                    <label for="amount_{{ $transaction->id }}">Amount actually paid (CAD)</label>
+                                                    @include('admin.partials.info-tip', [
+                                                        'align' => 'end',
+                                                        'label' => 'About partial rent payments',
+                                                        'text' => 'Due: $'.number_format($expectedAmount, 2).'. Enter less if they paid partially — the remainder stays pending.',
+                                                    ])
+                                                </div>
                                                 @include('admin.partials.currency-input', [
                                                     'name' => 'amount',
                                                     'id' => 'amount_'.$transaction->id,
@@ -164,10 +197,6 @@
                                                     'required' => true,
                                                     'allowEmpty' => (float) $transaction->amount <= 0,
                                                 ])
-                                                <div class="admin-form-help">
-                                                    Due: ${{ number_format($expectedAmount, 2) }}.
-                                                    Enter less if they paid partially — the remainder stays pending.
-                                                </div>
                                             @else
                                                 <label for="amount_{{ $transaction->id }}">Amount (CAD)</label>
                                                 @include('admin.partials.currency-input', [
@@ -201,31 +230,69 @@
                                         </div>
                                         @if (in_array($transaction->type, \App\Models\MoorePark\Transaction::EXPENSE_TYPES, true))
                                             <div class="admin-form-group">
-                                                <label for="paid_by_{{ $transaction->id }}">Paid by (out of pocket)</label>
+                                                <div class="admin-label-row">
+                                                    <label for="paid_by_{{ $transaction->id }}">Paid by (out of pocket)</label>
+                                                    @include('admin.partials.info-tip', [
+                                                        'align' => 'end',
+                                                        'label' => 'About out-of-pocket payment',
+                                                        'text' => 'If a partner fronted the money, select them — they are reimbursed before the profit split.',
+                                                    ])
+                                                </div>
                                                 <select id="paid_by_{{ $transaction->id }}" name="paid_by" class="admin-select">
                                                     <option value="">Paid from house funds</option>
                                                     @foreach (\App\Models\MoorePark\Transaction::PARTNERS as $partner)
                                                         <option value="{{ $partner }}">{{ \App\Models\MoorePark\Transaction::partnerLabel($partner) }}</option>
                                                     @endforeach
                                                 </select>
-                                                <div class="admin-form-help">If a partner fronted the money, select them — they're reimbursed before the profit split.</div>
                                             </div>
                                         @endif
                                         @if ($transaction->type === \App\Models\MoorePark\Transaction::TYPE_RENT_INCOME && $transaction->assignment)
                                             <div class="admin-form-group">
-                                                <label>
-                                                    <input type="checkbox" name="save_excess_as_credit" value="1">
-                                                    Save any excess as tenant credit
-                                                </label>
-                                                <div class="admin-form-help">If they paid more than due, the excess becomes credit for future rent.</div>
+                                                <div class="admin-label-row">
+                                                    <label class="admin-checkbox">
+                                                        <input type="checkbox" name="save_excess_as_credit" value="1">
+                                                        Save any excess as tenant credit
+                                                    </label>
+                                                    @include('admin.partials.info-tip', [
+                                                        'align' => 'end',
+                                                        'label' => 'About tenant credit',
+                                                        'text' => 'If they paid more than due, the excess becomes credit for future rent. This is not applied while an e-transfer is still awaiting acceptance.',
+                                                    ])
+                                                </div>
                                             </div>
                                         @endif
                                         <div class="admin-form-actions">
-                                            <button type="submit" class="admin-btn admin-btn--primary admin-btn--sm">Confirm</button>
+                                            @if ($transaction->type === \App\Models\MoorePark\Transaction::TYPE_RENT_INCOME)
+                                                <button type="submit" name="record_as" value="pending_acceptance" class="admin-btn admin-btn--ghost admin-btn--sm" data-pending-acceptance>Pending acceptance</button>
+                                                @include('admin.partials.info-tip', [
+                                                    'align' => 'end',
+                                                    'label' => 'About pending acceptance',
+                                                    'text' => 'Use this when the Interac e-transfer was sent but not accepted yet, such as an expiry reminder. The rent stays out of paid totals and the split until you confirm it was received.',
+                                                ])
+                                            @endif
+                                            <button type="submit" name="record_as" value="paid" class="admin-btn admin-btn--primary admin-btn--sm">Confirm</button>
                                             <button type="button" class="admin-btn admin-btn--ghost admin-btn--sm" data-details-close>Cancel</button>
                                         </div>
                                     </form>
                                 </details>
+                            @elseif (
+                                $transaction->type === \App\Models\MoorePark\Transaction::TYPE_RENT_INCOME
+                                && $transaction->isPendingAcceptance()
+                            )
+                                <div class="admin-table__actions">
+                                    <form method="POST" action="{{ route('admin.moore-park.transactions.confirm-received', $transaction) }}">
+                                        @csrf
+                                        <button type="submit" class="mp-ledger-mark-paid">Confirm received</button>
+                                    </form>
+                                    <form
+                                        method="POST"
+                                        action="{{ route('admin.moore-park.transactions.revert-paid', $transaction) }}"
+                                        data-confirm="Revert this e-transfer back to pending?"
+                                    >
+                                        @csrf
+                                        <button type="submit" class="mp-ledger-mark-paid">Revert</button>
+                                    </form>
+                                </div>
                             @elseif (
                                 $transaction->type === \App\Models\MoorePark\Transaction::TYPE_RENT_INCOME
                                 && $transaction->status === \App\Models\MoorePark\Transaction::STATUS_PAID
