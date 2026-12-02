@@ -5,6 +5,8 @@
          colors="true"
          failOnSkipped="true"
          failOnIncomplete="true"
+         failOnWarning="true"
+         failOnRisky="true"
 >
     <testsuites>
         <testsuite name="Unit">

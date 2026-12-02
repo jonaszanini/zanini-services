@@ -49,7 +49,7 @@
         ],
         "test": [
             "@php artisan config:clear --ansi",
-            "@php artisan test --fail-on-skipped --fail-on-incomplete"
+            "@php artisan test --fail-on-skipped --fail-on-incomplete --fail-on-warning --fail-on-risky"
         ],
         "test:blade": [
             "phpunit --testsuite=Feature --filter=Blade"
@@ -59,7 +59,7 @@
         ],
         "test:pre-push": [
             "@php artisan config:clear --ansi",
-            "@php artisan test --fail-on-skipped --fail-on-incomplete"
+            "@php artisan test --fail-on-skipped --fail-on-incomplete --fail-on-warning --fail-on-risky"
         ]
     },
     "extra": {
