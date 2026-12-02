@@ -46,6 +46,40 @@ class RentAmountEditTest extends IntegrationTestCase
         ]);
     }
 
+    public function test_overpaid_paid_rent_shows_edit_on_dashboard_and_can_raise_billed_to_paid(): void
+    {
+        $assignment = Assignment::factory()->create(['monthly_rent' => 500]);
+        $month = '2026-05-01';
+        $paid = Transaction::factory()->paid()->create([
+            'assignment_id' => $assignment->id,
+            'type' => Transaction::TYPE_RENT_INCOME,
+            'amount' => 600,
+            'expected_amount' => 500,
+            'month' => $month,
+        ]);
+
+        $this->assertTrue($paid->canEditRentAmount());
+
+        $editUrl = route('admin.moore-park.transactions.rent.edit', $paid);
+
+        $this->actingAsAdmin()
+            ->get(route('admin.moore-park.dashboard', ['month' => $month]))
+            ->assertOk()
+            ->assertSee($editUrl, false);
+
+        $this->actingAsAdmin()
+            ->put(route('admin.moore-park.transactions.rent.update', $paid), [
+                'amount' => 600,
+                'reason' => 'Align billed amount with what was received',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('flash_success');
+
+        $paid->refresh();
+        $this->assertEquals(600.0, (float) $paid->amount);
+        $this->assertEquals(600.0, (float) $paid->expected_amount);
+    }
+
     public function test_cannot_set_billed_rent_below_the_amount_already_paid(): void
     {
         $assignment = Assignment::factory()->create(['monthly_rent' => 500]);
