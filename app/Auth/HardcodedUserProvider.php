@@ -91,6 +91,13 @@ class HardcodedUserProvider implements UserProvider
         return $this->hasher->check($credentials['password'], $user->getAuthPassword());
     }
 
+    /**
+     * The admin password hash lives in ADMIN_PASSWORD_HASH; it is not stored in the DB.
+     */
+    public function rehashPasswordIfRequired(Authenticatable $user, array $credentials, bool $force = false): void
+    {
+    }
+
     protected function hashRememberToken(string $token): string
     {
         return hash('sha256', $token);

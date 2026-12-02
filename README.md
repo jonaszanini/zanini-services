@@ -3,7 +3,7 @@
 Internal hub application for Zanini Services. A single, secured login leads
 to a dashboard with a sidebar that will host future internal sub-apps.
 
-Built on **Laravel 10** / **PHP 8.1+**, plain MySQL, server-rendered Blade
+Built on **Laravel 11** / **PHP 8.2+**, plain MySQL, server-rendered Blade
 views, and a small hand-rolled admin design system (no frontend framework,
 no build step required).
 
@@ -51,7 +51,7 @@ file and you're done — no deploy or migration needed.
 
 ## Local setup
 
-**Requirements:** PHP 8.1+ (production uses 8.2), Composer 2, MySQL (or MariaDB), a webserver
+**Requirements:** PHP 8.2+, Composer 2, MySQL (or MariaDB), a webserver
 (XAMPP/Apache, or just `php artisan serve`).
 
 ```bash

@@ -77,7 +77,7 @@ class ShortStay extends Model
             return 0;
         }
 
-        $nights = $this->check_in->diffInDays($this->check_out);
+        $nights = (int) $this->check_in->diffInDays($this->check_out, true);
 
         return $nights > 0 ? $nights : 1;
     }
