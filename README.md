@@ -64,7 +64,6 @@ php artisan key:generate
 
 # 3. Create the database(s) (adjust credentials to your local MySQL)
 mysql -u root -e "CREATE DATABASE zanini_services CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-mysql -u root -e "CREATE DATABASE zanini_services_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 
 # 4. Point .env at your local database, then run migrations
 php artisan migrate
@@ -86,10 +85,9 @@ composer test
 php artisan test
 ```
 
-`tests/IntegrationTestCase` uses `RefreshDatabase` against the dedicated
-`zanini_services_test` database (configured in `phpunit.xml`) and skips
-itself gracefully if that database isn't reachable, so the suite still runs
-on a fresh machine without MySQL configured yet.
+Tests use SQLite in-memory (configured in `phpunit.xml`), so
+`php artisan test` does not need MySQL. `tests/IntegrationTestCase` uses
+`RefreshDatabase`. Skipped or incomplete tests fail the run.
 
 ## Project structure
 
@@ -118,11 +116,12 @@ resources/views/
   admin/items/                  Example CRUD (index/create/edit/_form)
 routes/web.php
 tests/
-  IntegrationTestCase.php  RefreshDatabase + skip-if-DB-down base class
+  IntegrationTestCase.php  RefreshDatabase base class (SQLite in-memory)
   Support/ActsAsAdmin.php  Test helper trait to log in as the admin
   Feature/Auth/LoginTest.php
   Feature/Admin/ItemsTest.php
-.github/workflows/deploy.yml         CI/CD: rsync + remote artisan deploy
+.github/workflows/tests.yml          CI: PHPUnit on PHP 8.2 with SQLite
+.github/workflows/deploy.yml         CI/CD: tests, then rsync + remote artisan deploy
 .github/scripts/remote-laravel-deploy.sh
 .cursor/rules/                       Cursor agent rules (mobile-first, sizing, deploy)
 .cursorrules                         Mobile-first mandate

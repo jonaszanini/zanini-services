@@ -3,6 +3,8 @@
          xsi:noNamespaceSchemaLocation="./vendor/phpunit/phpunit/phpunit.xsd"
          bootstrap="vendor/autoload.php"
          colors="true"
+         failOnSkipped="true"
+         failOnIncomplete="true"
 >
     <testsuites>
         <testsuite name="Unit">
@@ -23,16 +25,13 @@
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="CACHE_DRIVER" value="array"/>
         <!--
-            Dedicated test database - NEVER the developer's production
-            .env DB_DATABASE. Override DB_TEST_* via a phpunit.xml.local
-            (gitignored) if your local MySQL credentials differ.
+            SQLite in-memory is the official test database. force="true" so a
+            developer's shell/.env MySQL settings cannot leak into the suite.
+            Override via a gitignored phpunit.xml.local if you need MySQL.
         -->
-        <env name="DB_CONNECTION" value="mysql"/>
-        <env name="DB_HOST" value="127.0.0.1"/>
-        <env name="DB_PORT" value="3306"/>
-        <env name="DB_DATABASE" value="zanini_services_test"/>
-        <env name="DB_USERNAME" value="root"/>
-        <env name="DB_PASSWORD" value=""/>
+        <env name="DB_CONNECTION" value="sqlite" force="true"/>
+        <env name="DB_DATABASE" value=":memory:" force="true"/>
+        <env name="DB_FOREIGN_KEYS" value="true"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>

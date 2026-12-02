@@ -58,6 +58,7 @@ When adding new UI components:
 
 ## Testing
 
-- Run `php artisan test` to execute the full test suite
+- Run `php artisan test` to execute the full test suite (SQLite in-memory; no external DB)
 - Tests requiring a database extend `IntegrationTestCase`
+- Skipped or incomplete tests fail the suite (`failOnSkipped` / `failOnIncomplete` in `phpunit.xml`)
 - Feature tests for UI should verify both theme states when relevant
