@@ -3,7 +3,7 @@
 Internal hub application for Zanini Services. A single, secured login leads
 to a dashboard with a sidebar that will host future internal sub-apps.
 
-Built on **Laravel 12** / **PHP 8.2+**, plain MySQL, server-rendered Blade
+Built on **Laravel 13** / **PHP 8.3+**, plain MySQL, server-rendered Blade
 views, and a small hand-rolled admin design system (no frontend framework,
 no build step required).
 
@@ -51,7 +51,7 @@ file and you're done — no deploy or migration needed.
 
 ## Local setup
 
-**Requirements:** PHP 8.2+, Composer 2, MySQL (or MariaDB), a webserver
+**Requirements:** PHP 8.3+, Composer 2, MySQL (or MariaDB), a webserver
 (XAMPP/Apache, or just `php artisan serve`).
 
 ```bash
@@ -120,7 +120,7 @@ tests/
   Support/ActsAsAdmin.php  Test helper trait to log in as the admin
   Feature/Auth/LoginTest.php
   Feature/Admin/ItemsTest.php
-.github/workflows/tests.yml          CI: PHPUnit on PHP 8.2 with SQLite
+.github/workflows/tests.yml          CI: PHPUnit on PHP 8.3 with SQLite
 .github/workflows/deploy.yml         CI/CD: tests, then rsync + remote artisan deploy
 .github/scripts/remote-laravel-deploy.sh
 .cursor/rules/                       Cursor agent rules (mobile-first, sizing, deploy)
