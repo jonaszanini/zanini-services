@@ -267,7 +267,7 @@ class Transaction extends Model
         }
 
         if (in_array($this->status, [self::STATUS_PAID, self::STATUS_PENDING_ACCEPTANCE], true)) {
-            return round($this->expectedAmount() - (float) $this->amount, 2) >= 0.01;
+            return abs(round($this->expectedAmount() - (float) $this->amount, 2)) >= 0.01;
         }
 
         return false;
