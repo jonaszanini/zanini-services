@@ -94,7 +94,7 @@ class HardcodedUserProvider implements UserProvider
     /**
      * The admin password hash lives in ADMIN_PASSWORD_HASH; it is not stored in the DB.
      */
-    public function rehashPasswordIfRequired(Authenticatable $user, array $credentials, bool $force = false): void
+    public function rehashPasswordIfRequired(Authenticatable $user, #[\SensitiveParameter] array $credentials, bool $force = false): void
     {
     }
 

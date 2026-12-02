@@ -3,17 +3,20 @@
 # Runs on the production server (via SSH) after files have been rsynced.
 # Expects DEPLOY_ROOT to be exported by the caller.
 #
-# If Hostinger's default `php` CLI resolves to an unsupported version, set
-# PHP_BIN to the versioned binary, e.g.:
-#   PHP_BIN=/opt/alt/php82/usr/bin/php
+# Hostinger per-site PHP 8.3 CLI (override if your hPanel path differs):
+#   PHP_BIN=/opt/alt/php83/usr/bin/php
 set -euo pipefail
 
-PHP_BIN="${PHP_BIN:-php}"
+PHP_BIN="${PHP_BIN:-/opt/alt/php83/usr/bin/php}"
 COMPOSER_BIN="${COMPOSER_BIN:-composer}"
+
+[ -x "${PHP_BIN}" ] || { echo "ERROR: PHP_BIN is not executable: ${PHP_BIN}" >&2; exit 1; }
+echo "[deploy] PHP: $("${PHP_BIN}" -v | head -1)"
 
 cd "${DEPLOY_ROOT}"
 
-echo "[deploy] Installing PHP dependencies..."
+export PATH="$(dirname "${PHP_BIN}"):${PATH}"
+echo "[deploy] Installing PHP dependencies (composer on PATH with PHP 8.3)..."
 "${COMPOSER_BIN}" install --no-dev --optimize-autoloader --no-interaction
 
 echo "[deploy] Ensuring .env exists..."
