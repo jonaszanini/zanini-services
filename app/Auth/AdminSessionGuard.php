@@ -9,7 +9,7 @@ use Symfony\Component\HttpFoundation\Cookie;
 /**
  * Session guard for the single admin account.
  *
- * Remember-me uses Laravel's recaller cookie (id|token|password hash) with
+ * Remember-me uses Laravel's recaller cookie (id|token|password HMAC) with
  * a 30-day lifetime. The cookie is HttpOnly and SameSite=Lax. Secure follows
  * session.secure, which is on in production.
  *
@@ -54,21 +54,16 @@ class AdminSessionGuard extends SessionGuard
     {
         $user = parent::userFromRecaller($recaller);
 
-        if (! $user) {
+        if ($user) {
             return $user;
         }
 
-        $hash = (string) $recaller->hash();
-
-        // A password change invalidates outstanding remember cookies.
-        if ($hash === '' || ! hash_equals((string) $user->getAuthPassword(), $hash)) {
-            $this->viaRemember = false;
+        if ($recaller->valid()
+            && ! is_null($this->provider->retrieveByToken($recaller->id(), $recaller->token()))) {
             AdminRememberToken::query()->delete();
-
-            return null;
         }
 
-        return $user;
+        return null;
     }
 
     protected function makeRememberCookie(?string $value, int $minutes): Cookie
