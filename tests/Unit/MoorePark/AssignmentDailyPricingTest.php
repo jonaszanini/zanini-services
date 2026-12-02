@@ -8,7 +8,7 @@ use Tests\TestCase;
 
 class AssignmentDailyPricingTest extends TestCase
 {
-    public function test_ankit_style_stay_is_thirteen_nights_at_thirty_dollars(): void
+    public function test_daily_rate_stay_spanning_two_months_counts_thirteen_nights_at_thirty_dollars(): void
     {
         $assignment = new Assignment([
             'start_date' => '2026-08-21',

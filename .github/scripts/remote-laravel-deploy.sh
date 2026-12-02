@@ -5,7 +5,7 @@
 #
 # If Hostinger's default `php` CLI resolves to an unsupported version, set
 # PHP_BIN to the versioned binary, e.g.:
-#   PHP_BIN=/opt/alt/php80/usr/bin/php
+#   PHP_BIN=/opt/alt/php82/usr/bin/php
 set -euo pipefail
 
 PHP_BIN="${PHP_BIN:-php}"
