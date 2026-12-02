@@ -59,4 +59,19 @@ class ExchangeRateServiceTest extends TestCase
 
         $this->assertEquals(1.25, $rate);
     }
+
+    public function test_usd_to_cad_round_trips_cached_scalar_rate(): void
+    {
+        Cache::forget(ExchangeRateService::CACHE_KEY);
+        Cache::put(ExchangeRateService::CACHE_KEY, 1.5555, now()->addHour());
+
+        Http::fake([
+            '*' => Http::response('should not be called', 500),
+        ]);
+
+        $rate = app(ExchangeRateService::class)->usdToCad();
+
+        $this->assertSame(1.5555, $rate);
+        $this->assertSame(1.5555, Cache::get(ExchangeRateService::CACHE_KEY));
+    }
 }

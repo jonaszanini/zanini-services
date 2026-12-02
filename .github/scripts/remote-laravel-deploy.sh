@@ -10,10 +10,14 @@ set -euo pipefail
 PHP_BIN="${PHP_BIN:-/opt/alt/php83/usr/bin/php}"
 COMPOSER_BIN="${COMPOSER_BIN:-composer}"
 
+[ -x "${PHP_BIN}" ] || { echo "ERROR: PHP_BIN is not executable: ${PHP_BIN}" >&2; exit 1; }
+echo "[deploy] PHP: $("${PHP_BIN}" -v | head -1)"
+
 cd "${DEPLOY_ROOT}"
 
-echo "[deploy] Installing PHP dependencies (PHP ${PHP_BIN})..."
-"${PHP_BIN}" "${COMPOSER_BIN}" install --no-dev --optimize-autoloader --no-interaction
+export PATH="$(dirname "${PHP_BIN}"):${PATH}"
+echo "[deploy] Installing PHP dependencies (composer on PATH with PHP 8.3)..."
+"${COMPOSER_BIN}" install --no-dev --optimize-autoloader --no-interaction
 
 echo "[deploy] Ensuring .env exists..."
 if [ ! -f .env ]; then
