@@ -250,6 +250,29 @@ class Transaction extends Model
         return $this->status === self::STATUS_PENDING_ACCEPTANCE;
     }
 
+    public function isUnpaidPendingRent(): bool
+    {
+        return $this->type === self::TYPE_RENT_INCOME
+            && $this->status === self::STATUS_PENDING;
+    }
+
+    public function canEditRentAmount(): bool
+    {
+        if ($this->type !== self::TYPE_RENT_INCOME) {
+            return false;
+        }
+
+        if ($this->status === self::STATUS_PENDING) {
+            return true;
+        }
+
+        if (in_array($this->status, [self::STATUS_PAID, self::STATUS_PENDING_ACCEPTANCE], true)) {
+            return round($this->expectedAmount() - (float) $this->amount, 2) >= 0.01;
+        }
+
+        return false;
+    }
+
     public function statusBadgeClass(): string
     {
         if ($this->status === self::STATUS_PENDING_ACCEPTANCE) {

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\MoorePark;
 
 use App\Http\Controllers\Controller;
+use App\Models\MoorePark\Assignment;
 use App\Models\MoorePark\Guest;
 use App\Models\MoorePark\Room;
 use App\Models\MoorePark\ShortStay;
@@ -95,6 +96,11 @@ class DashboardController extends Controller
             'canSyncUtilities' => $this->monthlyInitialization->hasMissingUtilitiesForMonth($month),
             'guests' => Guest::active()->orderBy('name')->get(),
             'rooms' => Room::active()->orderBy('floor')->orderBy('name')->get(),
+            'assignments' => Assignment::query()
+                ->with(['guest', 'room'])
+                ->orderByDesc('id')
+                ->limit(200)
+                ->get(),
             'shortStays' => $shortStays,
             'ownerCosts' => $ownerCosts,
             'openModal' => old('_modal', $request->query('modal')),

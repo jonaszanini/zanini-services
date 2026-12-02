@@ -70,6 +70,11 @@ Route::prefix('admin')->name('admin.')->middleware(['auth'])->group(function () 
         Route::get('/transactions', [MoorePark_TransactionController::class, 'index'])->name('transactions.index');
         Route::post('/transactions/initialize-month', [MoorePark_TransactionController::class, 'initializeMonth'])->name('transactions.initialize-month');
         Route::post('/transactions/sync-utilities', [MoorePark_TransactionController::class, 'syncUtilities'])->name('transactions.sync-utilities');
+        Route::get('/transactions/rent/create', [MoorePark_TransactionController::class, 'createRent'])->name('transactions.rent.create');
+        Route::post('/transactions/rent', [MoorePark_TransactionController::class, 'storeRent'])->name('transactions.rent.store');
+        Route::get('/transactions/{transaction}/rent/edit', [MoorePark_TransactionController::class, 'editRent'])->name('transactions.rent.edit');
+        Route::put('/transactions/{transaction}/rent', [MoorePark_TransactionController::class, 'updateRent'])->name('transactions.rent.update');
+        Route::get('/transactions/{transaction}/rent/remove', [MoorePark_TransactionController::class, 'removeRent'])->name('transactions.rent.remove');
         Route::post('/transactions/{transaction}/mark-paid', [MoorePark_TransactionController::class, 'markPaid'])->name('transactions.mark-paid');
         Route::post('/transactions/{transaction}/confirm-received', [MoorePark_TransactionController::class, 'confirmReceived'])->name('transactions.confirm-received');
         Route::post('/transactions/{transaction}/revert-paid', [MoorePark_TransactionController::class, 'revertPaid'])->name('transactions.revert-paid');

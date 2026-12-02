@@ -2,14 +2,22 @@
 
 namespace App\Services\MoorePark;
 
+use App\Models\MoorePark\Assignment;
 use App\Models\MoorePark\Guest;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class GuestService
 {
     protected const PHOTO_DISK = 'public';
     protected const PHOTO_DIRECTORY = 'moore-park/photo-ids';
+
+    public function __construct(
+        protected AssignmentService $assignments,
+        protected RentLedgerService $rentLedger
+    ) {
+    }
 
     public static function validationRules(): array
     {
@@ -64,7 +72,19 @@ class GuestService
 
     public function archive(Guest $guest): void
     {
-        $guest->archive();
+        DB::transaction(function () use ($guest) {
+            $guest->load('assignments');
+
+            foreach ($guest->assignments as $assignment) {
+                if ($assignment->status === Assignment::STATUS_ACTIVE) {
+                    $this->assignments->end($assignment, now()->toDateString());
+                } else {
+                    $this->rentLedger->removeUnpaidRentAfterMoveOut($assignment);
+                }
+            }
+
+            $guest->archive();
+        });
     }
 
     public function unarchive(Guest $guest): void

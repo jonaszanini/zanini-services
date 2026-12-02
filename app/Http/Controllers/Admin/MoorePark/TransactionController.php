@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\MoorePark\Guest;
 use App\Models\MoorePark\Transaction;
 use App\Services\MoorePark\MonthlyInitializationService;
+use App\Services\MoorePark\RentLedgerService;
 use App\Services\MoorePark\TransactionService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -15,7 +16,8 @@ class TransactionController extends Controller
 {
     public function __construct(
         protected TransactionService $transactions,
-        protected MonthlyInitializationService $monthlyInitialization
+        protected MonthlyInitializationService $monthlyInitialization,
+        protected RentLedgerService $rentLedger
     ) {
     }
 
@@ -275,8 +277,22 @@ class TransactionController extends Controller
         return $this->backToDashboard($transaction, 'Utility payment reverted to pending.');
     }
 
-    public function destroy(Transaction $transaction): RedirectResponse
+    public function destroy(Request $request, Transaction $transaction): RedirectResponse
     {
+        if ($transaction->type === Transaction::TYPE_RENT_INCOME) {
+            $validated = $request->validate(RentLedgerService::removeRentValidationRules());
+
+            try {
+                $this->rentLedger->removeUnpaidPendingRent($transaction, $validated['reason'] ?? null);
+            } catch (\InvalidArgumentException $e) {
+                return $this->backToDashboard($transaction, $e->getMessage(), 'flash_error');
+            }
+
+            return redirect()
+                ->route('admin.moore-park.dashboard', ['month' => $transaction->month->format('Y-m-d')])
+                ->with('flash_success', 'Unpaid rent line removed.');
+        }
+
         $allowedTypes = [
             Transaction::TYPE_SUPPLY_EXPENSE,
             Transaction::TYPE_GUEST_REFUND,
@@ -294,5 +310,73 @@ class TransactionController extends Controller
         return redirect()
             ->route('admin.moore-park.dashboard', ['month' => $month->format('Y-m-d')])
             ->with('flash_success', 'Transaction deleted.');
+    }
+
+    public function createRent(Request $request): RedirectResponse
+    {
+        return redirect()->route('admin.moore-park.dashboard', [
+            'month' => $request->query('month', now()->startOfMonth()->format('Y-m-d')),
+            'modal' => 'add-rent',
+        ]);
+    }
+
+    public function storeRent(Request $request): RedirectResponse
+    {
+        $validated = $request->validate(RentLedgerService::createRentLineValidationRules());
+
+        try {
+            $transaction = $this->rentLedger->createRentLine($validated);
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['assignment_id' => $e->getMessage()])->withInput();
+        }
+
+        return $this->backToDashboard($transaction, 'Rent line added.');
+    }
+
+    public function editRent(Transaction $transaction): RedirectResponse
+    {
+        if ($transaction->type !== Transaction::TYPE_RENT_INCOME) {
+            return $this->backToDashboard($transaction, 'Only rent amounts can be edited here.', 'flash_error');
+        }
+
+        return redirect()->route('admin.moore-park.dashboard', [
+            'month' => $transaction->month->format('Y-m-d'),
+            'modal' => 'edit-rent',
+            'edit_id' => $transaction->id,
+        ]);
+    }
+
+    public function updateRent(Request $request, Transaction $transaction): RedirectResponse
+    {
+        if ($transaction->type !== Transaction::TYPE_RENT_INCOME) {
+            return $this->backToDashboard($transaction, 'Only rent amounts can be updated.', 'flash_error');
+        }
+
+        $validated = $request->validate(RentLedgerService::rentAmountValidationRules());
+
+        try {
+            $this->rentLedger->updateRentBilledAmount(
+                $transaction,
+                (float) $validated['amount'],
+                $validated['reason'] ?? null
+            );
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['amount' => $e->getMessage()])->withInput();
+        }
+
+        return $this->backToDashboard($transaction, 'Rent amount updated.');
+    }
+
+    public function removeRent(Transaction $transaction): RedirectResponse
+    {
+        if (! $this->rentLedger->isUnpaidPendingRent($transaction)) {
+            return $this->backToDashboard($transaction, 'Rent that has a payment cannot be deleted.', 'flash_error');
+        }
+
+        return redirect()->route('admin.moore-park.dashboard', [
+            'month' => $transaction->month->format('Y-m-d'),
+            'modal' => 'remove-rent',
+            'edit_id' => $transaction->id,
+        ]);
     }
 }

@@ -26,12 +26,19 @@
             </p>
         @endif
 
-        <form method="POST" action="{{ route('admin.moore-park.assignments.update', $assignment) }}" id="assignment-form" data-start-date="{{ $assignment->start_date->format('Y-m-d') }}">
+        <form method="POST" action="{{ route('admin.moore-park.assignments.update', $assignment) }}" id="assignment-form" data-start-date="{{ $assignment->start_date->format('Y-m-d') }}" data-original-monthly-rent="{{ number_format((float) $assignment->monthly_rent, 2, '.', '') }}">
             @method('PUT')
             @csrf
 
             <div class="admin-form-group" data-end-date-group>
-                <label for="end_date">Move-out date</label>
+                <div class="admin-label-row">
+                    <label for="end_date">Move-out date</label>
+                    @include('admin.partials.info-tip', [
+                        'align' => 'end',
+                        'label' => 'About move-out and rent lines',
+                        'text' => 'Saving a move-out date removes unpaid pending rent for later months. The move-out month is left as is, so you can edit or remove it.',
+                    ])
+                </div>
                 <input id="end_date" name="end_date" type="date" class="admin-input @error('end_date') admin-input--error @enderror" value="{{ old('end_date', optional($assignment->end_date)->format('Y-m-d')) }}">
                 @error('end_date')
                     <div class="admin-form-error">{{ $message }}</div>
@@ -58,6 +65,21 @@
                     For roommates, set each person's share of the room rent.
                 </div>
                 @error('monthly_rent')
+                    <div class="admin-form-error">{{ $message }}</div>
+                @enderror
+            </div>
+
+            <div class="admin-form-group" data-rent-effective-group @if (! $errors->has('rent_effective_on')) hidden @endif>
+                <div class="admin-label-row">
+                    <label for="rent_effective_on">Rent change takes effect</label>
+                    @include('admin.partials.info-tip', [
+                        'align' => 'end',
+                        'label' => 'About rent rate changes',
+                        'text' => 'Unpaid pending or partial rent from this month onward is updated to the new amount. Earlier months stay as they are. Fully paid months are not changed.',
+                    ])
+                </div>
+                <input id="rent_effective_on" name="rent_effective_on" type="date" class="admin-input @error('rent_effective_on') admin-input--error @enderror" value="{{ old('rent_effective_on', now()->startOfMonth()->format('Y-m-d')) }}">
+                @error('rent_effective_on')
                     <div class="admin-form-error">{{ $message }}</div>
                 @enderror
             </div>

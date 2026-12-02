@@ -176,6 +176,12 @@
                         </td>
                         <td>
                             @if ($transaction->status === \App\Models\MoorePark\Transaction::STATUS_PENDING)
+                                @php
+                                    $showRentPendingActions = $transaction->type === \App\Models\MoorePark\Transaction::TYPE_RENT_INCOME;
+                                @endphp
+                                @if ($showRentPendingActions)
+                                    <div class="admin-table__actions">
+                                @endif
                                 <details>
                                     <summary class="mp-ledger-mark-paid">Mark Paid</summary>
                                     <form method="POST" action="{{ route('admin.moore-park.transactions.mark-paid', $transaction) }}" class="mp-ledger-pay-form">
@@ -275,11 +281,23 @@
                                         </div>
                                     </form>
                                 </details>
+                                @if ($showRentPendingActions)
+                                        @if ($transaction->canEditRentAmount())
+                                            <a href="{{ route('admin.moore-park.transactions.rent.edit', $transaction) }}" class="mp-ledger-mark-paid">Edit</a>
+                                        @endif
+                                        @if ($transaction->isUnpaidPendingRent())
+                                            <a href="{{ route('admin.moore-park.transactions.rent.remove', $transaction) }}" class="mp-ledger-mark-paid mp-ledger-mark-paid--danger">Remove</a>
+                                        @endif
+                                    </div>
+                                @endif
                             @elseif (
                                 $transaction->type === \App\Models\MoorePark\Transaction::TYPE_RENT_INCOME
                                 && $transaction->isPendingAcceptance()
                             )
                                 <div class="admin-table__actions">
+                                    @if ($transaction->canEditRentAmount())
+                                        <a href="{{ route('admin.moore-park.transactions.rent.edit', $transaction) }}" class="mp-ledger-mark-paid">Edit</a>
+                                    @endif
                                     <form method="POST" action="{{ route('admin.moore-park.transactions.confirm-received', $transaction) }}">
                                         @csrf
                                         <button type="submit" class="mp-ledger-mark-paid">Confirm received</button>
@@ -297,14 +315,19 @@
                                 $transaction->type === \App\Models\MoorePark\Transaction::TYPE_RENT_INCOME
                                 && $transaction->status === \App\Models\MoorePark\Transaction::STATUS_PAID
                             )
-                                <form
-                                    method="POST"
-                                    action="{{ route('admin.moore-park.transactions.revert-paid', $transaction) }}"
-                                    data-confirm="Revert this rent payment back to pending?"
-                                >
-                                    @csrf
-                                    <button type="submit" class="mp-ledger-mark-paid">Revert</button>
-                                </form>
+                                <div class="admin-table__actions">
+                                    @if ($transaction->canEditRentAmount())
+                                        <a href="{{ route('admin.moore-park.transactions.rent.edit', $transaction) }}" class="mp-ledger-mark-paid">Edit</a>
+                                    @endif
+                                    <form
+                                        method="POST"
+                                        action="{{ route('admin.moore-park.transactions.revert-paid', $transaction) }}"
+                                        data-confirm="Revert this rent payment back to pending?"
+                                    >
+                                        @csrf
+                                        <button type="submit" class="mp-ledger-mark-paid">Revert</button>
+                                    </form>
+                                </div>
                             @elseif (
                                 $transaction->type === \App\Models\MoorePark\Transaction::TYPE_UTILITY_EXPENSE
                                 && $transaction->status === \App\Models\MoorePark\Transaction::STATUS_PAID

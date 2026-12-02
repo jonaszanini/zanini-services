@@ -234,11 +234,16 @@
     </div>
 
     <div class="admin-fab-group">
+        <button type="button" class="admin-fab admin-fab--secondary" data-modal-open="add-rent-modal">+ Rent line</button>
         <button type="button" class="admin-fab admin-fab--secondary" data-modal-open="short-stay-modal">+ Short Stay</button>
         <button type="button" class="admin-fab admin-fab--secondary" data-modal-open="expense-modal">+ Expense</button>
         <button type="button" class="admin-fab admin-fab--secondary" data-modal-open="refund-modal">+ Refund</button>
         <button type="button" class="admin-fab" data-modal-open="distribution-modal">+ Partner Draw</button>
     </div>
+
+    <x-admin-modal id="add-rent-modal" title="Add rent line" :open="($openModal ?? '') === 'add-rent'">
+        @include('admin.moore-park.transactions._add-rent-form', ['month' => $month, 'assignments' => $assignments])
+    </x-admin-modal>
 
     <x-admin-modal id="short-stay-modal" title="Add Short-Term Stay" :open="($openModal ?? '') === 'short-stay'">
         @include('admin.moore-park.transactions._short-stay-form', ['month' => $month, 'rooms' => $rooms])
@@ -277,6 +282,18 @@
     @if ($editTransaction && $editTransaction->type === \App\Models\MoorePark\Transaction::TYPE_UTILITY_EXPENSE && $editTransaction->status === \App\Models\MoorePark\Transaction::STATUS_PAID)
         <x-admin-modal id="edit-utility-modal" title="Edit utility payment" :open="($openModal ?? '') === 'edit-utility'">
             @include('admin.moore-park.transactions._edit-utility-form', ['transaction' => $editTransaction, 'month' => $month])
+        </x-admin-modal>
+    @endif
+
+    @if ($editTransaction && $editTransaction->type === \App\Models\MoorePark\Transaction::TYPE_RENT_INCOME && ($openModal ?? '') === 'edit-rent')
+        <x-admin-modal id="edit-rent-modal" title="Edit rent amount" :open="true">
+            @include('admin.moore-park.transactions._edit-rent-form', ['transaction' => $editTransaction])
+        </x-admin-modal>
+    @endif
+
+    @if ($editTransaction && $editTransaction->isUnpaidPendingRent() && ($openModal ?? '') === 'remove-rent')
+        <x-admin-modal id="remove-rent-modal" title="Remove unpaid rent" :open="true">
+            @include('admin.moore-park.transactions._remove-rent-form', ['transaction' => $editTransaction])
         </x-admin-modal>
     @endif
 @endsection

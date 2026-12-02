@@ -447,7 +447,7 @@ class TransactionEditDeleteTest extends IntegrationTestCase
 
     public function test_cannot_delete_rent_transaction(): void
     {
-        $transaction = Transaction::factory()->create([
+        $transaction = Transaction::factory()->paid()->create([
             'type' => Transaction::TYPE_RENT_INCOME,
             'amount' => 880,
             'month' => now()->startOfMonth(),

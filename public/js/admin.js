@@ -325,6 +325,9 @@
     var pricingModes = form.querySelectorAll("[data-pricing-mode]");
     var longTermHelp = form.querySelector("[data-long-term-rent-help]");
     var shortTermHelp = form.querySelector("[data-short-term-rent-help]");
+    var rentEffectiveGroup = form.querySelector("[data-rent-effective-group]");
+    var rentEffectiveInput = form.querySelector("#rent_effective_on");
+    var originalMonthlyRent = parseFloat(form.getAttribute("data-original-monthly-rent") || "NaN");
     var dailyPreview = form.querySelector("[data-daily-rent-preview]");
     var guestSelect = form.querySelector("[data-guest-select]");
     var airbnbNameGroup = form.querySelector("[data-airbnb-name-group]");
@@ -557,6 +560,7 @@
         setRequired(dailyInput, false);
         syncMonthlyDefault();
         refreshAirbnb();
+        refreshRentEffective();
         return;
       }
 
@@ -582,6 +586,29 @@
       setRequired(dailyInput, mode === "daily");
       updateDailyPreview();
       refreshAirbnb();
+      refreshRentEffective();
+    }
+
+    function monthlyRentChanged() {
+      if (isNaN(originalMonthlyRent) || !monthlyInput) {
+        return false;
+      }
+
+      var current = amountValue(monthlyInput);
+
+      return Math.round(current * 100) !== Math.round(originalMonthlyRent * 100);
+    }
+
+    function refreshRentEffective() {
+      if (!rentEffectiveGroup) {
+        return;
+      }
+
+      var monthlyVisible = !monthlyGroup || !monthlyGroup.hidden;
+      var show = monthlyVisible && monthlyRentChanged();
+
+      rentEffectiveGroup.hidden = !show;
+      setRequired(rentEffectiveInput, show);
     }
 
     if (guestSelect) {
@@ -602,8 +629,14 @@
     });
 
     if (monthlyInput) {
-      monthlyInput.addEventListener("input", updateCurrencyUi);
-      monthlyInput.addEventListener("blur", updateCurrencyUi);
+      monthlyInput.addEventListener("input", function () {
+        updateCurrencyUi();
+        refreshRentEffective();
+      });
+      monthlyInput.addEventListener("blur", function () {
+        updateCurrencyUi();
+        refreshRentEffective();
+      });
     }
 
     if (periodInput) {
