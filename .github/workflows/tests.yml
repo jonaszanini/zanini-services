@@ -44,4 +44,4 @@ jobs:
         run: composer install --prefer-dist --no-interaction --no-progress
 
       - name: Run test suite
-        run: php artisan test --without-tty --fail-on-skipped --fail-on-incomplete
+        run: php artisan test --without-tty --fail-on-skipped --fail-on-incomplete --fail-on-warning --fail-on-risky

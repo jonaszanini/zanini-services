@@ -30,8 +30,8 @@ Mobile-first is mandatory for every new UI surface in this app.
   `ADMIN_PASSWORD_HASH`) via `App\Auth\HardcodedUserProvider`. Do not
   reintroduce a `users` table or registration flow without an explicit,
   deliberate decision to change this security model.
-- Keep PHP 8.0 compatible: no PHP 8.1+-only syntax (e.g. no `...$assocArray`
-  unpacking with string keys inside array literals — use
-  `array_merge($rules, OtherService::validationRules())` instead).
+- Target PHP 8.1+ (production PHP 8.2). Avoid PHP 8.3+-only syntax until the
+  runtime requirement is raised (e.g. no `json_validate()` if you must stay
+  8.1/8.2-safe). String-key spread in arrays still requires `array_merge()`.
 - Keep controllers under ~800–1000 lines; extract a Service when logic
   grows.
