@@ -45,6 +45,11 @@ class AdminUser implements AuthenticatableContract
         return $this->passwordHash;
     }
 
+    public function getAuthPasswordName()
+    {
+        return 'password';
+    }
+
     public function getUsername(): string
     {
         return $this->username;

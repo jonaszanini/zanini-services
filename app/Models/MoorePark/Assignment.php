@@ -93,7 +93,7 @@ class Assignment extends Model
             return 0;
         }
 
-        $nights = $this->start_date->diffInDays($this->end_date);
+        $nights = (int) $this->start_date->diffInDays($this->end_date, true);
 
         return $nights > 0 ? $nights : 1;
     }
@@ -125,7 +125,7 @@ class Assignment extends Model
             return 0;
         }
 
-        return $overlapStart->diffInDays($overlapEnd);
+        return (int) $overlapStart->diffInDays($overlapEnd, true);
     }
 
     public function dailyRentForMonth(Carbon $monthStart): float
@@ -250,7 +250,7 @@ class Assignment extends Model
             return (float) $this->monthly_rent;
         }
 
-        $occupiedDays = $periodStart->diffInDays($periodEnd) + 1;
+        $occupiedDays = (int) $periodStart->diffInDays($periodEnd, true) + 1;
         $dailyRate = ((float) $this->monthly_rent) / $daysInMonth;
 
         return round($dailyRate * $occupiedDays, 2);
