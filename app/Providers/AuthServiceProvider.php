@@ -41,7 +41,12 @@ class AuthServiceProvider extends ServiceProvider
             $guard = new AdminSessionGuard(
                 $name,
                 Auth::createUserProvider($config['provider'] ?? null),
-                $app['session.store']
+                $app['session.store'],
+                null,
+                null,
+                $app['config']->get('hashing.rehash_on_login', true),
+                $app['config']->get('auth.timebox_duration', 200000),
+                $app['config']->get('app.key'),
             );
 
             $guard->setCookieJar($app['cookie']);
