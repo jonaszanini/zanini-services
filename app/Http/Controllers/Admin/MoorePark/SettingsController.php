@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\MoorePark;
 
 use App\Http\Controllers\Controller;
+use App\Models\MoorePark\AuditLog;
 use App\Models\MoorePark\EtransferEmail;
 use App\Models\MoorePark\Setting;
 use App\Models\MoorePark\Utility;
@@ -18,6 +19,7 @@ class SettingsController extends Controller
             'settings' => Setting::current(),
             'etransferEmails' => EtransferEmail::orderBy('label')->get(),
             'utilities' => Utility::orderBy('name')->get(),
+            'auditLogs' => AuditLog::query()->orderByDesc('id')->limit(50)->get(),
         ]);
     }
 

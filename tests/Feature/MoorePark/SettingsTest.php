@@ -21,7 +21,8 @@ class SettingsTest extends IntegrationTestCase
             ->assertSee('Whitney')
             ->assertSee('Jonas')
             ->assertSee('eTransfer Emails')
-            ->assertSee('Recurring Utilities');
+            ->assertSee('Recurring Utilities')
+            ->assertSee('Rent activity');
     }
 
     public function test_admin_can_update_split_percentages_that_sum_to_100(): void

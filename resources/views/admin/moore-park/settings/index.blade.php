@@ -123,4 +123,46 @@
             </table>
         </div>
     </div>
+
+    <div class="admin-card">
+        <div class="admin-card__title">
+            <div class="admin-label-row">
+                Rent activity
+                @include('admin.partials.info-tip', [
+                    'align' => 'end',
+                    'label' => 'About rent activity',
+                    'text' => 'Admin changes to rent lines are listed here, including who made them, when, the amount, and the reason if one was entered.',
+                ])
+            </div>
+        </div>
+        <div class="admin-table-scroll">
+            <table class="admin-table">
+                <thead>
+                    <tr>
+                        <th>When</th>
+                        <th>Who</th>
+                        <th>Action</th>
+                        <th>Details</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse ($auditLogs as $log)
+                        <tr>
+                            <td>{{ $log->created_at->timezone(config('app.timezone'))->format('Y-m-d H:i') }}</td>
+                            <td>{{ $log->actor }}</td>
+                            <td>{{ $log->actionLabel() }}</td>
+                            <td>
+                                {{ $log->details }}
+                                @if ($log->reason)
+                                    Reason: {{ $log->reason }}
+                                @endif
+                            </td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="4" class="admin-table__empty">No rent activity recorded yet.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
 @endsection

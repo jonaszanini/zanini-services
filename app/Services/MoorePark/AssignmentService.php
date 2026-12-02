@@ -6,6 +6,7 @@ use App\Models\MoorePark\Assignment;
 use App\Models\MoorePark\Deposit;
 use App\Models\MoorePark\Guest;
 use App\Models\MoorePark\Room;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
@@ -13,7 +14,8 @@ class AssignmentService
 {
     public function __construct(
         protected MonthlyInitializationService $monthlyInitialization,
-        protected ExchangeRateService $exchangeRates
+        protected ExchangeRateService $exchangeRates,
+        protected RentLedgerService $rentLedger
     ) {
     }
 
@@ -133,10 +135,31 @@ class AssignmentService
         ];
     }
 
-    public static function updateValidationRules(): array
+    public static function updateValidationRules(Assignment $assignment): array
     {
         $rules = self::creationValidationRules();
         unset($rules['room_id'], $rules['guest_id'], $rules['start_date'], $rules['airbnb_guest_name'], $rules['amount_currency']);
+
+        $rules['rent_effective_on'] = [
+            'nullable',
+            'date',
+            Rule::requiredIf(function () use ($assignment) {
+                $submitted = request('monthly_rent');
+
+                if ($submitted === null || $submitted === '') {
+                    return false;
+                }
+
+                $mode = request('rent_pricing_mode', Assignment::PRICING_MONTHLY);
+                $isLongTerm = filter_var(request('is_long_term'), FILTER_VALIDATE_BOOLEAN);
+
+                if ((! $isLongTerm) && in_array($mode, [Assignment::PRICING_WHOLE_PERIOD, Assignment::PRICING_DAILY], true)) {
+                    return false;
+                }
+
+                return round((float) $submitted, 2) !== round((float) $assignment->monthly_rent, 2);
+            }),
+        ];
 
         return $rules;
     }
@@ -205,7 +228,24 @@ class AssignmentService
                 $updates['status'] = Assignment::STATUS_ENDED;
             }
 
+            $previousRent = round((float) $assignment->monthly_rent, 2);
             $assignment->update($updates);
+            $assignment = $assignment->fresh();
+
+            $newRent = round((float) $assignment->monthly_rent, 2);
+            $effectiveOn = $data['rent_effective_on'] ?? null;
+
+            if ($newRent !== $previousRent && $effectiveOn) {
+                $this->rentLedger->applyMonthlyRentFrom(
+                    $assignment,
+                    $newRent,
+                    Carbon::parse($effectiveOn)
+                );
+            }
+
+            if ($assignment->end_date) {
+                $this->rentLedger->removeUnpaidRentAfterMoveOut($assignment);
+            }
 
             $deposit = $assignment->deposit;
 
@@ -231,9 +271,16 @@ class AssignmentService
      */
     public function expireCompletedStays($on = null): int
     {
-        return Assignment::query()->dueToEnd($on)->update([
-            'status' => Assignment::STATUS_ENDED,
-        ]);
+        $assignments = Assignment::query()->dueToEnd($on)->get();
+
+        foreach ($assignments as $assignment) {
+            $assignment->update([
+                'status' => Assignment::STATUS_ENDED,
+            ]);
+            $this->rentLedger->removeUnpaidRentAfterMoveOut($assignment);
+        }
+
+        return $assignments->count();
     }
 
     /**
@@ -256,6 +303,8 @@ class AssignmentService
             if ($deposit && $deposit->isHeld()) {
                 $deposit->update(['status' => Deposit::STATUS_REFUNDED]);
             }
+
+            $this->rentLedger->removeUnpaidRentAfterMoveOut($assignment->fresh());
 
             return $assignment;
         });

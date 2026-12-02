@@ -48,6 +48,14 @@ class AuthorizationTest extends TestCase
             ->assertRedirect(route('login'));
     }
 
+    public function test_unauthenticated_user_cannot_change_rent_lines(): void
+    {
+        $this->post('/admin/moore-park/transactions/rent')->assertRedirect(route('login'));
+        $this->put('/admin/moore-park/transactions/1/rent')->assertRedirect(route('login'));
+        $this->delete('/admin/moore-park/transactions/1')->assertRedirect(route('login'));
+        $this->post('/admin/moore-park/assignments/1/end')->assertRedirect(route('login'));
+    }
+
     public function test_root_redirects_to_admin_dashboard(): void
     {
         $this->get('/')

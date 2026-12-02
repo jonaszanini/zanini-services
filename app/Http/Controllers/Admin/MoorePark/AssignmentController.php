@@ -58,7 +58,7 @@ class AssignmentController extends Controller
 
     public function update(Request $request, Assignment $assignment): RedirectResponse
     {
-        $validated = $request->validate(AssignmentService::updateValidationRules());
+        $validated = $request->validate(AssignmentService::updateValidationRules($assignment));
 
         $this->assignments->update($assignment, $validated);
 
