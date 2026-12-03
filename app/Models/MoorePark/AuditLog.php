@@ -13,6 +13,7 @@ class AuditLog extends Model
     public const ACTION_RENT_AMOUNT_EDITED = 'rent_amount_edited';
     public const ACTION_RENT_RATE_APPLIED = 'rent_rate_applied';
     public const ACTION_RENT_LINE_CREATED = 'rent_line_created';
+    public const ACTION_UTILITY_LINE_ADDED = 'utility_line.added';
     public const ACTION_SHARE_LINK_GENERATED = 'share_link.generated';
     public const ACTION_SHARE_LINK_REGENERATED = 'share_link.regenerated';
     public const ACTION_SHARE_LINK_REVOKED = 'share_link.revoked';
@@ -24,6 +25,7 @@ class AuditLog extends Model
         self::ACTION_RENT_AMOUNT_EDITED => 'Edited rent amount',
         self::ACTION_RENT_RATE_APPLIED => 'Applied new monthly rent',
         self::ACTION_RENT_LINE_CREATED => 'Added rent line',
+        self::ACTION_UTILITY_LINE_ADDED => 'Added utility bill line',
         self::ACTION_SHARE_LINK_GENERATED => 'Generated partner share link',
         self::ACTION_SHARE_LINK_REGENERATED => 'Regenerated partner share link',
         self::ACTION_SHARE_LINK_REVOKED => 'Revoked partner share link',

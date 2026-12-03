@@ -5,7 +5,9 @@ namespace App\Services\MoorePark;
 use App\Models\MoorePark\Setting;
 use App\Models\MoorePark\ShortStay;
 use App\Models\MoorePark\Transaction;
+use App\Models\MoorePark\Utility;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -29,7 +31,7 @@ class SplitEngineService
         $transactions = Transaction::whereDate('month', $monthStart->toDateString())->get();
 
         $estimatedIncome = (float) $transactions->whereIn('type', Transaction::INCOME_TYPES)->sum('amount');
-        $estimatedExpenses = (float) $transactions->whereIn('type', Transaction::EXPENSE_TYPES)->sum('amount');
+        $estimatedExpenses = $this->estimatedExpensesForMonth($monthStart, $transactions);
 
         $paid = $transactions->where('status', Transaction::STATUS_PAID);
 
@@ -171,6 +173,42 @@ class SplitEngineService
             'partial_rent_expected' => $partialRentExpected,
             'partial_rent_remaining' => round($partialRentExpected - $partialRentPaid, 2),
         ];
+    }
+
+    /**
+     * Ledger expense total for estimates. When a Utilities-category supply expense
+     * name matches a recurring utility, drop that utility's bill lines from the
+     * sum so the logged expense is counted once (not the pending bill too).
+     */
+    protected function estimatedExpensesForMonth(Carbon $monthStart, Collection $transactions): float
+    {
+        $utilitiesCategoryExpenses = $transactions
+            ->where('type', Transaction::TYPE_SUPPLY_EXPENSE)
+            ->where('category', Transaction::CATEGORY_UTILITIES);
+
+        $utilityIdsMatchedByLoggedExpense = Utility::query()
+            ->where('is_active', true)
+            ->get()
+            ->filter(function (Utility $utility) use ($utilitiesCategoryExpenses) {
+                return $utilitiesCategoryExpenses->contains(
+                    fn (Transaction $expense) => MonthlyInitializationService::expenseDescriptionMatchesUtilityName(
+                        $expense->description,
+                        $utility->name
+                    )
+                );
+            })
+            ->pluck('id');
+
+        $total = $transactions
+            ->whereIn('type', Transaction::EXPENSE_TYPES)
+            ->reject(function (Transaction $transaction) use ($utilityIdsMatchedByLoggedExpense) {
+                return $transaction->type === Transaction::TYPE_UTILITY_EXPENSE
+                    && $transaction->utility_id !== null
+                    && $utilityIdsMatchedByLoggedExpense->contains($transaction->utility_id);
+            })
+            ->sum('amount');
+
+        return round((float) $total, 2);
     }
 
     /**

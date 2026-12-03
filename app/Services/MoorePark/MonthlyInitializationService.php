@@ -8,6 +8,9 @@ use App\Models\MoorePark\Transaction;
 use App\Models\MoorePark\Utility;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
 
 /**
  * "Monthly Initialization" core flow: on the 1st of each month, generate
@@ -50,29 +53,11 @@ class MonthlyInitializationService
         $created = 0;
 
         Utility::where('is_active', true)->each(function (Utility $utility) use ($monthStart, &$created) {
-            $exists = Transaction::where('type', Transaction::TYPE_UTILITY_EXPENSE)
-                ->where('utility_id', $utility->id)
-                ->whereDate('month', $monthStart)
-                ->exists();
-
-            if ($exists) {
+            if ($this->utilityLineExists($utility, $monthStart)) {
                 return;
             }
 
-            Transaction::create(
-                [
-                    'type' => Transaction::TYPE_UTILITY_EXPENSE,
-                    'utility_id' => $utility->id,
-                    'month' => $monthStart,
-                    'amount' => $utility->monthlyChargeAmount(),
-                    'expected_amount' => $utility->monthlyChargeAmount(),
-                    'status' => Transaction::STATUS_PENDING,
-                    'due_date' => $monthStart,
-                    'description' => $utility->isVariableAmount()
-                        ? "{$utility->name} - ".$monthStart->format('F Y').' (enter amount)'
-                        : "{$utility->name} - ".$monthStart->format('F Y'),
-                ]
-            );
+            $this->createUtilityLineTransaction($utility, $monthStart);
 
             $created++;
         });
@@ -264,6 +249,103 @@ class MonthlyInitializationService
         $monthStart = $month->copy()->startOfMonth();
 
         return $this->initializeUtilities($monthStart);
+    }
+
+    /**
+     * Active recurring utilities that do not yet have a utility line for this month.
+     *
+     * @return Collection<int, Utility>
+     */
+    public function missingUtilitiesForMonth(Carbon $month): Collection
+    {
+        $monthStart = $month->copy()->startOfMonth();
+
+        return Utility::query()
+            ->where('is_active', true)
+            ->whereDoesntHave('transactions', function ($query) use ($monthStart) {
+                $query->where('type', Transaction::TYPE_UTILITY_EXPENSE)
+                    ->whereDate('month', $monthStart->toDateString());
+            })
+            ->orderBy('name')
+            ->get()
+            ->reject(fn (Utility $utility) => $this->utilityCoveredBySupplyExpenseForMonth($monthStart, $utility))
+            ->values();
+    }
+
+    public function utilityCoveredBySupplyExpenseForMonth(Carbon $monthStart, Utility $utility): bool
+    {
+        return Transaction::query()
+            ->whereDate('month', $monthStart->toDateString())
+            ->where('type', Transaction::TYPE_SUPPLY_EXPENSE)
+            ->where('category', Transaction::CATEGORY_UTILITIES)
+            ->get()
+            ->contains(
+                fn (Transaction $expense) => self::expenseDescriptionMatchesUtilityName(
+                    $expense->description,
+                    $utility->name
+                )
+            );
+    }
+
+    /**
+     * Add one missing recurring utility line for an already-initialized month.
+     */
+    public function addUtilityLineForMonth(Carbon $month, Utility $utility): Transaction
+    {
+        if (! $utility->is_active) {
+            throw new InvalidArgumentException('This utility is inactive and cannot be added to the ledger.');
+        }
+
+        $monthStart = $month->copy()->startOfMonth();
+
+        if ($this->utilityLineExists($utility, $monthStart)) {
+            throw new InvalidArgumentException(
+                sprintf(
+                    '%s already has a utility line for %s.',
+                    $utility->name,
+                    $monthStart->format('F Y')
+                )
+            );
+        }
+
+        if ($this->utilityCoveredBySupplyExpenseForMonth($monthStart, $utility)) {
+            throw new InvalidArgumentException(
+                sprintf('%s is already covered by an expense this month.', $utility->name)
+            );
+        }
+
+        return $this->createUtilityLineTransaction($utility, $monthStart);
+    }
+
+    public static function expenseDescriptionMatchesUtilityName(?string $description, string $utilityName): bool
+    {
+        return Str::lower(trim((string) $description)) === Str::lower(trim($utilityName));
+    }
+
+    protected function utilityLineExists(Utility $utility, Carbon $monthStart): bool
+    {
+        return Transaction::where('type', Transaction::TYPE_UTILITY_EXPENSE)
+            ->where('utility_id', $utility->id)
+            ->whereDate('month', $monthStart)
+            ->exists();
+    }
+
+    protected function createUtilityLineTransaction(Utility $utility, Carbon $monthStart): Transaction
+    {
+        $charge = $utility->monthlyChargeAmount();
+
+        return Transaction::create([
+            'type' => Transaction::TYPE_UTILITY_EXPENSE,
+            'utility_id' => $utility->id,
+            'month' => $monthStart,
+            'amount' => $charge,
+            'expected_amount' => $charge,
+            'status' => Transaction::STATUS_PENDING,
+            'due_date' => $monthStart,
+            'description' => $utility->isVariableAmount()
+                ? "{$utility->name} - ".$monthStart->format('F Y').' (enter amount)'
+                : "{$utility->name} - ".$monthStart->format('F Y'),
+        ]);
     }
 
     /**
