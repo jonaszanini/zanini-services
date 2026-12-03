@@ -176,58 +176,39 @@ class SplitEngineService
     }
 
     /**
-     * The manager logs the amount they actually received from the landlord
-     * (their percentage cut). This derives the landlord's matching cut in
-     * reverse and records both as "distribution" transactions for the month.
-     *
-     * Example: manager receives $1000 as their 45% cut ->
-     *   total pool = 1000 / 0.45 = 2222.22
-     *   landlord's 55% cut = 2222.22 - 1000 = 1222.22
-     */
-    /**
-     * Sum ledger expense lines, plus implied recurring utility charges for active
-     * utilities that have no utility line this month. When a Utilities-category
-     * expense name matches that utility, the expense already in the ledger is
-     * counted once and the recurring estimate is skipped (avoids double count).
+     * Ledger expense total for estimates. When a Utilities-category supply expense
+     * name matches a recurring utility, drop that utility's bill lines from the
+     * sum so the logged expense is counted once (not the pending bill too).
      */
     protected function estimatedExpensesForMonth(Carbon $monthStart, Collection $transactions): float
     {
-        $fromLedger = (float) $transactions->whereIn('type', Transaction::EXPENSE_TYPES)->sum('amount');
-
-        $billedUtilityIds = $transactions
-            ->where('type', Transaction::TYPE_UTILITY_EXPENSE)
-            ->pluck('utility_id')
-            ->filter()
-            ->unique();
-
         $utilitiesCategoryExpenses = $transactions
             ->where('type', Transaction::TYPE_SUPPLY_EXPENSE)
             ->where('category', Transaction::CATEGORY_UTILITIES);
 
-        $impliedRecurring = 0.0;
-
-        Utility::query()
+        $utilityIdsMatchedByLoggedExpense = Utility::query()
             ->where('is_active', true)
-            ->each(function (Utility $utility) use ($billedUtilityIds, $utilitiesCategoryExpenses, &$impliedRecurring) {
-                if ($billedUtilityIds->contains($utility->id)) {
-                    return;
-                }
-
-                $hasMatchingExpense = $utilitiesCategoryExpenses->contains(
+            ->get()
+            ->filter(function (Utility $utility) use ($utilitiesCategoryExpenses) {
+                return $utilitiesCategoryExpenses->contains(
                     fn (Transaction $expense) => MonthlyInitializationService::expenseDescriptionMatchesUtilityName(
                         $expense->description,
                         $utility->name
                     )
                 );
+            })
+            ->pluck('id');
 
-                if ($hasMatchingExpense) {
-                    return;
-                }
+        $total = $transactions
+            ->whereIn('type', Transaction::EXPENSE_TYPES)
+            ->reject(function (Transaction $transaction) use ($utilityIdsMatchedByLoggedExpense) {
+                return $transaction->type === Transaction::TYPE_UTILITY_EXPENSE
+                    && $transaction->utility_id !== null
+                    && $utilityIdsMatchedByLoggedExpense->contains($transaction->utility_id);
+            })
+            ->sum('amount');
 
-                $impliedRecurring += $utility->monthlyChargeAmount();
-            });
-
-        return round($fromLedger + $impliedRecurring, 2);
+        return round((float) $total, 2);
     }
 
     public function recordManagerDistribution(Carbon $month, float $managerReceivedAmount, ?string $notes = null, ?Carbon $receivedOn = null): array
