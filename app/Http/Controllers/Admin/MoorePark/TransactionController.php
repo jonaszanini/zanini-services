@@ -3,8 +3,11 @@
 namespace App\Http\Controllers\Admin\MoorePark;
 
 use App\Http\Controllers\Controller;
+use App\Models\MoorePark\AuditLog;
 use App\Models\MoorePark\Guest;
 use App\Models\MoorePark\Transaction;
+use App\Models\MoorePark\Utility;
+use App\Services\MoorePark\AuditLogService;
 use App\Services\MoorePark\MonthlyInitializationService;
 use App\Services\MoorePark\RentLedgerService;
 use App\Services\MoorePark\TransactionService;
@@ -17,7 +20,8 @@ class TransactionController extends Controller
     public function __construct(
         protected TransactionService $transactions,
         protected MonthlyInitializationService $monthlyInitialization,
-        protected RentLedgerService $rentLedger
+        protected RentLedgerService $rentLedger,
+        protected AuditLogService $auditLog
     ) {
     }
 
@@ -65,6 +69,55 @@ class TransactionController extends Controller
         return redirect()
             ->route('admin.moore-park.dashboard', ['month' => $monthParam])
             ->with('flash_success', $message);
+    }
+
+    public function storeMissingUtilityLine(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'month' => ['required', 'date'],
+            'utility_id' => ['required', 'integer', 'exists:MoorePark_Utilities,id'],
+        ]);
+
+        $month = Carbon::parse($validated['month'])->startOfMonth();
+        $utility = Utility::query()->findOrFail((int) $validated['utility_id']);
+
+        $allowedIds = $this->monthlyInitialization
+            ->missingUtilitiesForMonth($month)
+            ->pluck('id')
+            ->all();
+
+        if (! in_array($utility->id, $allowedIds, true)) {
+            return redirect()
+                ->route('admin.moore-park.dashboard', ['month' => $month->format('Y-m-d')])
+                ->withErrors([
+                    'utility_id' => $utility->is_active
+                        ? sprintf('%s already has a utility line for %s.', $utility->name, $month->format('F Y'))
+                        : 'This utility is inactive and cannot be added to the ledger.',
+                ]);
+        }
+
+        try {
+            $transaction = $this->monthlyInitialization->addUtilityLineForMonth($month, $utility);
+        } catch (\InvalidArgumentException $e) {
+            return redirect()
+                ->route('admin.moore-park.dashboard', ['month' => $month->format('Y-m-d')])
+                ->withErrors(['utility_id' => $e->getMessage()]);
+        }
+
+        $this->auditLog->record(AuditLog::ACTION_UTILITY_LINE_ADDED, [
+            'transaction_id' => $transaction->id,
+            'month' => $month->toDateString(),
+            'amount' => $transaction->amount,
+            'details' => sprintf(
+                'Added pending %s bill for %s.',
+                $utility->name,
+                $month->format('F Y')
+            ),
+        ]);
+
+        return redirect()
+            ->route('admin.moore-park.dashboard', ['month' => $month->format('Y-m-d')])
+            ->with('flash_success', sprintf('Added %s to the %s ledger.', $utility->name, $month->format('F Y')));
     }
 
     public function markPaid(Request $request, Transaction $transaction): RedirectResponse

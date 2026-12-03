@@ -94,6 +94,7 @@ class DashboardController extends Controller
             'categoryFilter' => $categoryFilter,
             'canInitializeMonth' => $this->monthlyInitialization->hasPendingWorkForMonth($month),
             'canSyncUtilities' => $this->monthlyInitialization->hasMissingUtilitiesForMonth($month),
+            'missingUtilities' => $this->monthlyInitialization->missingUtilitiesForMonth($month),
             'guests' => Guest::active()->orderBy('name')->get(),
             'rooms' => Room::active()->orderBy('floor')->orderBy('name')->get(),
             'assignments' => Assignment::query()
