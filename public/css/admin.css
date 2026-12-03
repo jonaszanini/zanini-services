@@ -1542,9 +1542,16 @@ button.admin-fab {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   padding-left: 12px;
   padding-right: 12px;
   border: 1px solid var(--admin-border);
+}
+
+.share-month-nav__abbrev {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--admin-text);
 }
 
 .share-month-nav__btn:hover {

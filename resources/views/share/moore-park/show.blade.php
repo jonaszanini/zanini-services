@@ -9,6 +9,8 @@
         \App\Models\MoorePark\Transaction::PARTNER_LANDLORD,
         \App\Models\MoorePark\Transaction::PARTNER_MANAGER,
     ];
+    $prevNavMonth = \Carbon\Carbon::createFromFormat('Y-m-d', $prevMonth);
+    $nextNavMonth = \Carbon\Carbon::createFromFormat('Y-m-d', $nextMonth);
 @endphp
 
 @section('content')
@@ -41,17 +43,19 @@
                 <a
                     href="{{ route('share.moore-park.show', ['token' => $shareToken, 'month' => $prevMonth]) }}"
                     class="admin-btn admin-btn--ghost share-month-nav__btn"
-                    aria-label="Previous month"
+                    aria-label="Previous month, {{ $prevNavMonth->format('F Y') }}"
                 >
                     <svg class="share-month-nav__icon" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                         <path fill="currentColor" d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/>
                     </svg>
+                    <span class="share-month-nav__abbrev">{{ $prevNavMonth->format('M') }}</span>
                 </a>
                 <a
                     href="{{ route('share.moore-park.show', ['token' => $shareToken, 'month' => $nextMonth]) }}"
                     class="admin-btn admin-btn--ghost share-month-nav__btn"
-                    aria-label="Next month"
+                    aria-label="Next month, {{ $nextNavMonth->format('F Y') }}"
                 >
+                    <span class="share-month-nav__abbrev">{{ $nextNavMonth->format('M') }}</span>
                     <svg class="share-month-nav__icon" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                         <path fill="currentColor" d="M8.59 16.59 13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.41z"/>
                     </svg>
