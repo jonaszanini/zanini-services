@@ -38,6 +38,11 @@
         @endif
     </div>
 
+    @include('admin.moore-park.partials.missing-utility-line-form', [
+        'month' => $month,
+        'missingUtilities' => $missingUtilities,
+    ])
+
     @include('admin.moore-park.partials.ledger-table')
 
     <div class="mp-dashboard-figures">

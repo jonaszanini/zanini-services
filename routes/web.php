@@ -77,6 +77,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth'])->group(function () 
         Route::get('/transactions', [MoorePark_TransactionController::class, 'index'])->name('transactions.index');
         Route::post('/transactions/initialize-month', [MoorePark_TransactionController::class, 'initializeMonth'])->name('transactions.initialize-month');
         Route::post('/transactions/sync-utilities', [MoorePark_TransactionController::class, 'syncUtilities'])->name('transactions.sync-utilities');
+        Route::post('/transactions/missing-utility-lines', [MoorePark_TransactionController::class, 'storeMissingUtilityLine'])->name('transactions.missing-utility-lines.store');
         Route::get('/transactions/rent/create', [MoorePark_TransactionController::class, 'createRent'])->name('transactions.rent.create');
         Route::post('/transactions/rent', [MoorePark_TransactionController::class, 'storeRent'])->name('transactions.rent.store');
         Route::get('/transactions/{transaction}/rent/edit', [MoorePark_TransactionController::class, 'editRent'])->name('transactions.rent.edit');
