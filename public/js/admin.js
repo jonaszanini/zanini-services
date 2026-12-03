@@ -824,6 +824,45 @@
     });
   }
 
+  function initCopyTargets() {
+    document.querySelectorAll("[data-copy-target]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        var targetId = button.getAttribute("data-copy-target");
+        var input = targetId ? document.getElementById(targetId) : null;
+
+        if (!input) {
+          return;
+        }
+
+        var text = input.value || "";
+        if (!text) {
+          return;
+        }
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            button.textContent = "Copiado";
+            window.setTimeout(function () {
+              button.textContent = "Copiar";
+            }, 2000);
+          });
+          return;
+        }
+
+        input.select();
+        document.execCommand("copy");
+      });
+    });
+  }
+
+  function initSharePrint() {
+    document.querySelectorAll("[data-share-print]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        window.print();
+      });
+    });
+  }
+
   function initVariableAmountToggle() {
     var checkbox = document.querySelector("[data-variable-amount]");
     var group = document.querySelector("[data-fixed-amount-group]");
@@ -851,6 +890,8 @@
     initConfirmForms();
     initExpenseFormToggles();
     initVariableAmountToggle();
+    initCopyTargets();
+    initSharePrint();
     initInfoTips();
     initPendingAcceptanceToggle();
   });

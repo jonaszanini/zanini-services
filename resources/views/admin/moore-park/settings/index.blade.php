@@ -7,6 +7,67 @@
     @include('admin.moore-park.partials.subnav')
 
     <div class="admin-card admin-card--narrow">
+        <div class="admin-card__title">
+            <div class="admin-label-row">
+                Link para parceira
+                @include('admin.partials.info-tip', [
+                    'align' => 'end',
+                    'label' => 'Sobre o link para parceira',
+                    'text' => 'Gera uma URL secreta somente leitura. O token completo aparece só na hora de gerar ou regenerar. Só um link ativo por vez.',
+                ])
+            </div>
+        </div>
+
+        @if ($shareLinkUrl)
+            <div class="admin-flash admin-flash--success" style="margin-bottom: 16px;">
+                <div class="admin-form-help" style="margin-bottom: 8px;">Copie agora, este endereço não será mostrado de novo.</div>
+                <div class="share-link-reveal">
+                    <input type="text" class="admin-input" id="share-link-url" value="{{ $shareLinkUrl }}" readonly>
+                    <button type="button" class="admin-btn admin-btn--primary" data-copy-target="share-link-url">Copiar</button>
+                </div>
+            </div>
+        @endif
+
+        @if ($shareLink && ! $shareLinkUrl)
+            <dl class="share-link-meta">
+                <dt>Link</dt>
+                <dd><code class="share-link-meta__masked">/share/········</code></dd>
+                <dt>Criado em</dt>
+                <dd>{{ $shareLink->created_at->timezone(config('app.timezone'))->format('Y-m-d H:i') }}</dd>
+                <dt>Último acesso</dt>
+                <dd>
+                    @if ($shareLink->last_opened_at)
+                        {{ $shareLink->last_opened_at->timezone(config('app.timezone'))->format('Y-m-d H:i') }}
+                        <span class="admin-form-help">({{ $shareLink->open_count }} acessos)</span>
+                    @else
+                        <span class="admin-form-help">Nenhum acesso ainda</span>
+                    @endif
+                </dd>
+            </dl>
+        @elseif (! $shareLink && ! $shareLinkUrl)
+            <p class="admin-form-help">Nenhum link ativo.</p>
+        @endif
+
+        <div class="admin-form-actions">
+            @if ($shareLink)
+                <form method="POST" action="{{ route('admin.moore-park.settings.share-link.regenerate') }}">
+                    @csrf
+                    <button type="submit" class="admin-btn admin-btn--ghost" data-confirm="Regenerar revoga o link atual e cria um novo. Continuar?">Regenerar</button>
+                </form>
+                <form method="POST" action="{{ route('admin.moore-park.settings.share-link.revoke') }}">
+                    @csrf
+                    <button type="submit" class="admin-btn admin-btn--danger admin-btn--ghost" data-confirm="Revogar o link ativo?">Revogar</button>
+                </form>
+            @else
+                <form method="POST" action="{{ route('admin.moore-park.settings.share-link.generate') }}">
+                    @csrf
+                    <button type="submit" class="admin-btn admin-btn--primary">Gerar link para Whitney</button>
+                </form>
+            @endif
+        </div>
+    </div>
+
+    <div class="admin-card admin-card--narrow">
         <div class="admin-card__title">Partner Split Percentages</div>
         <form method="POST" action="{{ route('admin.moore-park.settings.update') }}">
             @method('PUT')

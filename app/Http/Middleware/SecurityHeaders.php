@@ -41,7 +41,11 @@ class SecurityHeaders
 
         $response->headers->set('X-Frame-Options', 'DENY');
         $response->headers->set('X-Content-Type-Options', 'nosniff');
-        $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
+        if ($request->routeIs('share.moore-park.show')) {
+            $response->headers->set('Referrer-Policy', 'no-referrer');
+        } else {
+            $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
+        }
         $response->headers->set('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
 
         // Use the static CSP from config, which matches the .htaccess CSP

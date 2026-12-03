@@ -7,12 +7,18 @@ use App\Models\MoorePark\AuditLog;
 use App\Models\MoorePark\EtransferEmail;
 use App\Models\MoorePark\Setting;
 use App\Models\MoorePark\Utility;
+use App\Services\MoorePark\ShareLinkService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class SettingsController extends Controller
 {
+    public function __construct(
+        protected ShareLinkService $shareLinks
+    ) {
+    }
+
     public function index(): View
     {
         return view('admin.moore-park.settings.index', [
@@ -20,6 +26,8 @@ class SettingsController extends Controller
             'etransferEmails' => EtransferEmail::orderBy('label')->get(),
             'utilities' => Utility::orderBy('name')->get(),
             'auditLogs' => AuditLog::query()->orderByDesc('id')->limit(50)->get(),
+            'shareLink' => $this->shareLinks->activeLink(),
+            'shareLinkUrl' => session('share_link_url'),
         ]);
     }
 
