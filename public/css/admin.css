@@ -1514,6 +1514,68 @@ button.admin-fab {
   margin-bottom: 16px;
 }
 
+.share-month-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.share-month-nav__label {
+  font-weight: 700;
+  font-size: 22px;
+  color: var(--admin-primary);
+  text-align: center;
+}
+
+.share-month-nav__arrows {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.share-month-nav__btn {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: var(--admin-control-height);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-left: 12px;
+  padding-right: 12px;
+  border: 1px solid var(--admin-border);
+}
+
+.share-month-nav__btn:hover {
+  border-color: var(--admin-primary);
+  color: var(--admin-primary);
+}
+
+.share-month-nav__icon {
+  display: block;
+  flex-shrink: 0;
+}
+
+@media (min-width: 480px) {
+  .share-month-nav {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .share-month-nav__label {
+    text-align: left;
+    flex: 1 1 auto;
+    order: 0;
+  }
+
+  .share-month-nav__arrows {
+    flex: 0 0 auto;
+    max-width: 280px;
+  }
+}
+
 .share-partner-table {
   width: 100%;
   margin-top: 12px;
