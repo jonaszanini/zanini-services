@@ -211,6 +211,15 @@ class SplitEngineService
         return round((float) $total, 2);
     }
 
+    /**
+     * The manager logs the amount they actually received from the landlord
+     * (their percentage cut). This derives the landlord's matching cut in
+     * reverse and records both as "distribution" transactions for the month.
+     *
+     * Example: manager receives $1000 as their 45% cut ->
+     *   total pool = 1000 / 0.45 = 2222.22
+     *   landlord's 55% cut = 2222.22 - 1000 = 1222.22
+     */
     public function recordManagerDistribution(Carbon $month, float $managerReceivedAmount, ?string $notes = null, ?Carbon $receivedOn = null): array
     {
         if ($managerReceivedAmount <= 0) {

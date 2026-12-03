@@ -81,21 +81,6 @@ class TransactionController extends Controller
         $month = Carbon::parse($validated['month'])->startOfMonth();
         $utility = Utility::query()->findOrFail((int) $validated['utility_id']);
 
-        $allowedIds = $this->monthlyInitialization
-            ->missingUtilitiesForMonth($month)
-            ->pluck('id')
-            ->all();
-
-        if (! in_array($utility->id, $allowedIds, true)) {
-            return redirect()
-                ->route('admin.moore-park.dashboard', ['month' => $month->format('Y-m-d')])
-                ->withErrors([
-                    'utility_id' => $utility->is_active
-                        ? sprintf('%s already has a utility line for %s.', $utility->name, $month->format('F Y'))
-                        : 'This utility is inactive and cannot be added to the ledger.',
-                ]);
-        }
-
         try {
             $transaction = $this->monthlyInitialization->addUtilityLineForMonth($month, $utility);
         } catch (\InvalidArgumentException $e) {
