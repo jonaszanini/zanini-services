@@ -402,6 +402,4 @@
             </tbody>
         </table>
     </div>
-
-    {{ $transactions->links('pagination.admin') }}
 </div>

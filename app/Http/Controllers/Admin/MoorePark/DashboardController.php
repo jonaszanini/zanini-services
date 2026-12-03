@@ -88,7 +88,7 @@ class DashboardController extends Controller
         return view('admin.moore-park.dashboard.index', [
             'month' => $month,
             'figures' => $this->splitEngine->calculateForMonth($month),
-            'transactions' => $query->orderByDesc('due_date')->orderByDesc('id')->paginate(20)->withQueryString(),
+            'transactions' => $query->orderByDesc('due_date')->orderByDesc('id')->get(),
             'typeFilter' => $typeFilter,
             'statusFilter' => $statusFilter,
             'categoryFilter' => $categoryFilter,

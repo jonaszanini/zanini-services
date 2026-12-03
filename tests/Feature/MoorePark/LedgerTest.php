@@ -35,6 +35,57 @@ class LedgerTest extends IntegrationTestCase
             ->assertSee('Cancel');
     }
 
+    public function test_dashboard_ledger_lists_every_transaction_for_the_month_without_pagination(): void
+    {
+        $month = now()->startOfMonth();
+
+        for ($i = 1; $i <= 25; $i++) {
+            Transaction::factory()->create([
+                'type' => Transaction::TYPE_SUPPLY_EXPENSE,
+                'description' => sprintf('MP ledger row %02d', $i),
+                'month' => $month,
+                'due_date' => $month->copy()->addDays($i),
+                'status' => Transaction::STATUS_PAID,
+                'paid_at' => $month,
+            ]);
+        }
+
+        Transaction::factory()->create([
+            'type' => Transaction::TYPE_RENT_INCOME,
+            'description' => 'MP ledger rent only',
+            'month' => $month,
+        ]);
+
+        Transaction::factory()->create([
+            'type' => Transaction::TYPE_SUPPLY_EXPENSE,
+            'description' => 'Other month row',
+            'month' => $month->copy()->subMonth(),
+        ]);
+
+        $response = $this->actingAsAdmin()
+            ->get(route('admin.moore-park.dashboard', ['month' => $month->format('Y-m-d')]));
+
+        $response->assertOk()
+            ->assertDontSee('class="admin-pagination"', false);
+
+        for ($i = 1; $i <= 25; $i++) {
+            $response->assertSee(sprintf('MP ledger row %02d', $i));
+        }
+
+        $response->assertSee('MP ledger rent only')
+            ->assertDontSee('Other month row');
+
+        $this->actingAsAdmin()
+            ->get(route('admin.moore-park.dashboard', [
+                'month' => $month->format('Y-m-d'),
+                'type' => Transaction::TYPE_RENT_INCOME,
+            ]))
+            ->assertOk()
+            ->assertSee('MP ledger rent only')
+            ->assertDontSee('MP ledger row 25')
+            ->assertDontSee('class="admin-pagination"', false);
+    }
+
     public function test_legacy_ledger_url_redirects_to_the_dashboard(): void
     {
         $this->actingAsAdmin()
