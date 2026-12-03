@@ -13,7 +13,9 @@ use App\Http\Controllers\Admin\MoorePark\RoomController as MoorePark_RoomControl
 use App\Http\Controllers\Admin\MoorePark\SettingsController as MoorePark_SettingsController;
 use App\Http\Controllers\Admin\MoorePark\TransactionController as MoorePark_TransactionController;
 use App\Http\Controllers\Admin\MoorePark\UtilityController as MoorePark_UtilityController;
+use App\Http\Controllers\Admin\MoorePark\ShareLinkController as MoorePark_ShareLinkController;
 use App\Http\Controllers\CronController;
+use App\Http\Controllers\Share\PartnerShareController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -40,6 +42,11 @@ Route::middleware('guest')->group(function () {
 Route::post('/logout', [LoginController::class, 'destroy'])
     ->middleware('auth')
     ->name('logout');
+
+Route::get('/share/{token}', [PartnerShareController::class, 'show'])
+    ->middleware(['throttle:30,1', 'partner.share.headers'])
+    ->where('token', '[A-Za-z0-9]{64}')
+    ->name('share.moore-park.show');
 
 Route::prefix('admin')->name('admin.')->middleware(['auth'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
@@ -95,6 +102,9 @@ Route::prefix('admin')->name('admin.')->middleware(['auth'])->group(function () 
 
         Route::get('/settings', [MoorePark_SettingsController::class, 'index'])->name('settings.index');
         Route::put('/settings', [MoorePark_SettingsController::class, 'update'])->name('settings.update');
+        Route::post('/settings/share-link/generate', [MoorePark_ShareLinkController::class, 'generate'])->name('settings.share-link.generate');
+        Route::post('/settings/share-link/regenerate', [MoorePark_ShareLinkController::class, 'regenerate'])->name('settings.share-link.regenerate');
+        Route::post('/settings/share-link/revoke', [MoorePark_ShareLinkController::class, 'revoke'])->name('settings.share-link.revoke');
 
         Route::resource('etransfer-emails', MoorePark_EtransferEmailController::class)
             ->except(['show', 'index'])
