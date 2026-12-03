@@ -85,6 +85,7 @@ class PartnerShareLinkTest extends IntegrationTestCase
         $response = $this->get(route('share.moore-park.show', ['token' => $token, 'month' => '2026-08-01']));
 
         $response->assertOk();
+        $response->assertSee('August 2026', false);
         $response->assertSee(number_format($figures['real_income'], 2), false);
         $response->assertSee(number_format($figures['net_balance'], 2), false);
         $response->assertSee(number_format($figures['total_share'][Transaction::PARTNER_LANDLORD], 2), false);
@@ -126,6 +127,10 @@ class PartnerShareLinkTest extends IntegrationTestCase
         $response->assertHeader('Referrer-Policy', 'no-referrer');
         $response->assertHeader('Cache-Control', 'no-store, private');
         $response->assertSee('name="robots" content="noindex, nofollow"', false);
+        $response->assertSee('lang="en-CA"', false);
+        $response->assertSee('Net Balance', false);
+        $response->assertSee('Print / Save PDF', false);
+        $response->assertDontSee('Saldo líquido', false);
     }
 
     public function test_share_page_omits_sensitive_tenant_fields(): void

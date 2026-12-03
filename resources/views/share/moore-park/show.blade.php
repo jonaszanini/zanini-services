@@ -13,14 +13,14 @@
 
 @section('content')
     <p class="admin-form-help share-page__intro">
-        Visão somente leitura dos números do mês selecionado, atualizados em tempo real.
+        Read-only view of the selected month, always up to date.
     </p>
 
     <div class="admin-card share-no-print" style="margin-bottom: 16px;">
         <form method="GET" action="{{ route('share.moore-park.show', $shareToken) }}" class="cp-filters">
             <div class="cp-filters__fields">
                 <div class="admin-form-group" style="margin-bottom: 0;">
-                    <label for="share-month">Mês</label>
+                    <label for="share-month">Month</label>
                     <input
                         id="share-month"
                         name="month"
@@ -32,16 +32,16 @@
                 </div>
             </div>
             <div class="cp-filters__actions">
-                <button type="submit" class="admin-btn admin-btn--primary admin-btn--sm">Aplicar</button>
+                <button type="submit" class="admin-btn admin-btn--primary admin-btn--sm">Apply</button>
             </div>
         </form>
         <div class="admin-month-nav" style="margin-top: 12px;">
-            <a href="{{ route('share.moore-park.show', ['token' => $shareToken, 'month' => $prevMonth]) }}" class="admin-btn admin-btn--ghost admin-btn--sm admin-month-nav__btn">&larr; Mês anterior</a>
+            <a href="{{ route('share.moore-park.show', ['token' => $shareToken, 'month' => $prevMonth]) }}" class="admin-btn admin-btn--ghost admin-btn--sm admin-month-nav__btn">&larr; Previous month</a>
             <div class="admin-month-nav__label">{{ $month->format('F Y') }}</div>
-            <a href="{{ route('share.moore-park.show', ['token' => $shareToken, 'month' => $nextMonth]) }}" class="admin-btn admin-btn--ghost admin-btn--sm admin-month-nav__btn">Próximo mês &rarr;</a>
+            <a href="{{ route('share.moore-park.show', ['token' => $shareToken, 'month' => $nextMonth]) }}" class="admin-btn admin-btn--ghost admin-btn--sm admin-month-nav__btn">Next month &rarr;</a>
         </div>
         <div class="admin-form-actions" style="margin-top: 12px;">
-            <button type="button" class="admin-btn admin-btn--ghost" data-share-print>Imprimir / Salvar PDF</button>
+            <button type="button" class="admin-btn admin-btn--ghost" data-share-print>Print / Save PDF</button>
         </div>
     </div>
 
@@ -49,11 +49,11 @@
         <div class="admin-card">
             <div class="admin-card__title">
                 <div class="admin-label-row">
-                    Aluguel por inquilino
+                    Rent by tenant
                     @include('admin.partials.info-tip', [
                         'align' => 'end',
-                        'label' => 'Sobre aluguel por inquilino',
-                        'text' => 'Mostramos apenas o quarto ou o primeiro nome, sem dados de contato.',
+                        'label' => 'About rent by tenant',
+                        'text' => 'We only show the room or first name, no contact details.',
                     ])
                 </div>
             </div>
@@ -61,10 +61,10 @@
                 <table class="admin-table">
                     <thead>
                         <tr>
-                            <th>Inquilino</th>
-                            <th>Faturado</th>
-                            <th>Recebido</th>
-                            <th>Em aberto</th>
+                            <th>Tenant</th>
+                            <th>Billed</th>
+                            <th>Received</th>
+                            <th>Unpaid</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -84,42 +84,42 @@
 
     <div class="admin-stat-grid" style="margin-top: 16px;">
         <div class="admin-stat">
-            <div class="admin-stat__label">Renda real</div>
+            <div class="admin-stat__label">Estimated Income</div>
+            <div class="admin-stat__value">{{ $fmt($figures['estimated_income']) }}</div>
+        </div>
+        <div class="admin-stat">
+            <div class="admin-stat__label">Real Income</div>
             <div class="admin-stat__value admin-stat__value--positive">{{ $fmt($figures['real_income']) }}</div>
         </div>
         <div class="admin-stat">
-            <div class="admin-stat__label">Despesas reais</div>
-            <div class="admin-stat__value admin-stat__value--negative">{{ $fmt($figures['real_expenses']) }}</div>
-        </div>
-        <div class="admin-stat">
-            <div class="admin-stat__label">Despesas estimadas</div>
+            <div class="admin-stat__label">Estimated Expenses</div>
             <div class="admin-stat__value">{{ $fmt($figures['estimated_expenses']) }}</div>
         </div>
         <div class="admin-stat">
-            <div class="admin-stat__label">Renda estimada</div>
-            <div class="admin-stat__value">{{ $fmt($figures['estimated_income']) }}</div>
+            <div class="admin-stat__label">Real Expenses</div>
+            <div class="admin-stat__value admin-stat__value--negative">{{ $fmt($figures['real_expenses']) }}</div>
         </div>
     </div>
 
     <div class="admin-card">
-        <div class="admin-card__title">Saldo líquido</div>
+        <div class="admin-card__title">Net Balance</div>
         <p style="margin-bottom: 4px;">
             <span class="admin-stat__value {{ $figures['net_balance'] >= 0 ? 'admin-stat__value--positive' : 'admin-stat__value--negative' }}" style="font-size: 28px;">
                 {{ $fmt($figures['net_balance']) }}
             </span>
         </p>
-        <div class="admin-form-help">Renda real menos despesas reais do mês.</div>
+        <div class="admin-form-help">Real income minus real expenses for {{ $month->format('F Y') }}.</div>
     </div>
 
     @if (count($report['expense_rows']) > 0)
         <div class="admin-card">
-            <div class="admin-card__title">Despesas do mês</div>
+            <div class="admin-card__title">Expenses this month</div>
             <div class="admin-table-scroll">
                 <table class="admin-table">
                     <thead>
                         <tr>
-                            <th>Descrição</th>
-                            <th>Valor</th>
+                            <th>Description</th>
+                            <th>Amount</th>
                             <th>Status</th>
                         </tr>
                     </thead>
@@ -129,11 +129,11 @@
                                 <td>
                                     {{ $row['label'] }}
                                     @if ($row['is_owner_cost'])
-                                        <span class="admin-badge admin-badge--archived">Custo do proprietário</span>
+                                        <span class="admin-badge admin-badge--archived">Owner cost</span>
                                     @endif
                                 </td>
                                 <td>{{ $fmt($row['amount']) }}</td>
-                                <td>{{ $row['paid'] ? 'Pago' : 'Pendente' }}</td>
+                                <td>{{ $row['paid'] ? 'Paid' : 'Pending' }}</td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -145,28 +145,28 @@
     <div class="admin-form-grid-2">
         @foreach ($partnerConstants as $partner)
             <div class="admin-card">
-                <div class="admin-card__title">Parte de {{ \App\Models\MoorePark\Transaction::partnerLabel($partner) }}</div>
-                <div class="admin-form-help">Percentual: {{ rtrim(rtrim(number_format($figures['split_percentages'][$partner], 2), '0'), '.') }}%</div>
+                <div class="admin-card__title">{{ \App\Models\MoorePark\Transaction::partnerLabel($partner) }}'s Share</div>
+                <div class="admin-form-help">Split: {{ rtrim(rtrim(number_format($figures['split_percentages'][$partner], 2), '0'), '.') }}%</div>
 
                 <table class="share-partner-table">
                     <tr>
-                        <td>Reembolso (pago do próprio bolso)</td>
+                        <td>Reimbursement (out-of-pocket)</td>
                         <td>{{ $fmt($figures['reimbursements'][$partner]) }}</td>
                     </tr>
                     <tr>
-                        <td>Divisão do saldo líquido</td>
+                        <td>Percentage split of net balance</td>
                         <td>{{ $fmt($figures['split_share'][$partner]) }}</td>
                     </tr>
                     <tr class="share-partner-table__total">
-                        <td>Total do mês</td>
+                        <td>Total share this month</td>
                         <td>{{ $fmt($figures['total_share'][$partner]) }}</td>
                     </tr>
                     <tr>
-                        <td>Já distribuído</td>
+                        <td>Already distributed</td>
                         <td>{{ $fmt($figures['distributed'][$partner]) }}</td>
                     </tr>
                     <tr>
-                        <td>Falta distribuir</td>
+                        <td>Remaining to distribute</td>
                         <td>{{ $fmt($figures['remaining_to_distribute'][$partner]) }}</td>
                     </tr>
                 </table>
@@ -176,13 +176,13 @@
 
     @if (count($report['distribution_rows']) > 0)
         <div class="admin-card">
-            <div class="admin-card__title">Retiradas dos parceiros</div>
+            <div class="admin-card__title">Partner draws</div>
             <div class="admin-table-scroll">
                 <table class="admin-table">
                     <thead>
                         <tr>
-                            <th>Parceiro</th>
-                            <th>Valor</th>
+                            <th>Partner</th>
+                            <th>Amount</th>
                         </tr>
                     </thead>
                     <tbody>

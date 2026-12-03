@@ -145,7 +145,7 @@ class PartnerShareReportService
     protected function publicTenantLabel(?Assignment $assignment): string
     {
         if ($assignment === null) {
-            return 'Quarto';
+            return 'Room';
         }
 
         if ($assignment->room !== null) {
@@ -155,9 +155,9 @@ class PartnerShareReportService
         if ($assignment->guest !== null) {
             $parts = preg_split('/\s+/', trim($assignment->guest->name)) ?: [];
 
-            return $parts[0] !== '' ? $parts[0] : 'Inquilino';
+            return $parts[0] !== '' ? $parts[0] : 'Tenant';
         }
 
-        return 'Inquilino';
+        return 'Tenant';
     }
 }
