@@ -336,10 +336,31 @@ class PartnerShareLinkTest extends IntegrationTestCase
         $token = Str::random(64);
         $this->createActiveToken($token);
 
-        $response = $this->get(route('share.moore-park.show', ['token' => $token]));
+        $response = $this->get(route('share.moore-park.show', [
+            'token' => $token,
+            'month' => '2026-08-01',
+        ]));
 
         $response->assertOk();
-        $response->assertSee('aria-label="Previous month"', false);
-        $response->assertSee('aria-label="Next month"', false);
+        $response->assertSee('aria-label="Previous month, July 2026"', false);
+        $response->assertSee('aria-label="Next month, September 2026"', false);
+    }
+
+    public function test_share_month_nav_shows_adjacent_month_abbreviations(): void
+    {
+        $token = Str::random(64);
+        $this->createActiveToken($token);
+
+        $response = $this->get(route('share.moore-park.show', [
+            'token' => $token,
+            'month' => '2026-12-01',
+        ]));
+
+        $response->assertOk();
+        $response->assertSee('December 2026', false);
+        $response->assertSee('share-month-nav__abbrev">Nov', false);
+        $response->assertSee('share-month-nav__abbrev">Jan', false);
+        $response->assertSee('aria-label="Previous month, November 2026"', false);
+        $response->assertSee('aria-label="Next month, January 2027"', false);
     }
 }
