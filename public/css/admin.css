@@ -1494,6 +1494,123 @@ button.admin-fab {
   max-width: 960px;
   margin: 0 auto;
   padding: 16px;
+  font-size: 17px;
+  line-height: 1.5;
+  overflow-x: hidden;
+}
+
+.share-plain-help {
+  font-size: 16px;
+}
+
+.share-net-balance__value {
+  font-size: 28px;
+}
+
+.share-stat-grid .admin-stat__label {
+  font-size: 15px;
+}
+
+.share-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.share-detail-card {
+  background: var(--admin-bg);
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.share-detail-card__title {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--admin-text);
+  margin-bottom: 4px;
+}
+
+.share-detail-card__sub {
+  font-size: 15px;
+  color: var(--admin-muted);
+  margin-bottom: 12px;
+}
+
+.share-detail-card__amount {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--admin-text);
+  margin-bottom: 8px;
+}
+
+.share-detail-card__status {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.share-detail-card__note {
+  margin-top: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--admin-muted);
+}
+
+.share-rent-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.share-rent-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  font-size: 17px;
+}
+
+.share-rent-row__label {
+  color: var(--admin-muted);
+  font-weight: 600;
+}
+
+.share-rent-row__value {
+  font-weight: 700;
+  color: var(--admin-text);
+}
+
+.share-partner-grid {
+  margin-top: 16px;
+}
+
+.share-partner-card__headline {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.35;
+  margin: 0 0 16px;
+  color: var(--admin-text);
+}
+
+.share-partner-card__line {
+  font-size: 17px;
+  margin: 0 0 12px;
+  color: var(--admin-text);
+}
+
+.share-partner-card__remaining {
+  font-size: 20px;
+  font-weight: 700;
+  margin: 16px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--admin-border);
+}
+
+.share-partner-card__remaining--due {
+  color: var(--admin-primary);
+  font-size: 22px;
 }
 
 .share-page__header {
@@ -1655,6 +1772,11 @@ button.admin-fab {
   .share-page {
     max-width: none;
     padding: 0;
+  }
+
+  .share-detail-card,
+  .share-partner-card {
+    break-inside: avoid;
   }
 
   .admin-card {
