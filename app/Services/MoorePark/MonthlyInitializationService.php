@@ -267,7 +267,24 @@ class MonthlyInitializationService
                     ->whereDate('month', $monthStart->toDateString());
             })
             ->orderBy('name')
-            ->get();
+            ->get()
+            ->reject(fn (Utility $utility) => $this->utilityCoveredBySupplyExpenseForMonth($monthStart, $utility))
+            ->values();
+    }
+
+    public function utilityCoveredBySupplyExpenseForMonth(Carbon $monthStart, Utility $utility): bool
+    {
+        return Transaction::query()
+            ->whereDate('month', $monthStart->toDateString())
+            ->where('type', Transaction::TYPE_SUPPLY_EXPENSE)
+            ->where('category', Transaction::CATEGORY_UTILITIES)
+            ->get()
+            ->contains(
+                fn (Transaction $expense) => self::expenseDescriptionMatchesUtilityName(
+                    $expense->description,
+                    $utility->name
+                )
+            );
     }
 
     /**
@@ -288,6 +305,12 @@ class MonthlyInitializationService
                     $utility->name,
                     $monthStart->format('F Y')
                 )
+            );
+        }
+
+        if ($this->utilityCoveredBySupplyExpenseForMonth($monthStart, $utility)) {
+            throw new InvalidArgumentException(
+                sprintf('%s is already covered by an expense this month.', $utility->name)
             );
         }
 

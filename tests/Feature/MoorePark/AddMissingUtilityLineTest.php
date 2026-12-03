@@ -267,6 +267,87 @@ class AddMissingUtilityLineTest extends IntegrationTestCase
         $this->assertSame(275.0, $figures['real_expenses']);
     }
 
+    public function test_missing_utilities_form_hides_bills_covered_by_supply_expense(): void
+    {
+        $month = Carbon::create(2026, 10, 1);
+
+        $rentUtility = Utility::factory()->create([
+            'name' => 'Rent',
+            'amount' => 400,
+            'is_active' => true,
+        ]);
+
+        Utility::factory()->create([
+            'name' => 'Enbridge',
+            'is_variable_amount' => true,
+            'amount' => 0,
+            'is_active' => true,
+        ]);
+
+        Transaction::factory()->paid()->create([
+            'type' => Transaction::TYPE_SUPPLY_EXPENSE,
+            'category' => Transaction::CATEGORY_UTILITIES,
+            'description' => 'Rent',
+            'amount' => 275,
+            'month' => $month,
+            'paid_by' => Transaction::PARTNER_MANAGER,
+        ]);
+
+        $missing = app(MonthlyInitializationService::class)->missingUtilitiesForMonth($month);
+
+        $this->assertSame(['Enbridge'], $missing->pluck('name')->all());
+
+        $response = $this->actingAsAdmin()->get(route('admin.moore-park.dashboard', [
+            'month' => $month->format('Y-m-d'),
+        ]));
+
+        $response->assertOk();
+
+        $body = (string) $response->getContent();
+        preg_match('/<select id="missing_utility_id"[^>]*>.*?<\/select>/s', $body, $matches);
+        $this->assertNotEmpty($matches[0], 'Missing utility select was not rendered.');
+        $selectMarkup = $matches[0];
+
+        $this->assertStringNotContainsString('value="'.$rentUtility->id.'"', $selectMarkup);
+        $this->assertStringContainsString('Enbridge', $selectMarkup);
+    }
+
+    public function test_adding_covered_utility_line_is_rejected_with_friendly_message(): void
+    {
+        $month = Carbon::create(2026, 10, 1);
+
+        $rentUtility = Utility::factory()->create([
+            'name' => 'Rent',
+            'amount' => 400,
+            'is_active' => true,
+        ]);
+
+        Transaction::factory()->paid()->create([
+            'type' => Transaction::TYPE_SUPPLY_EXPENSE,
+            'category' => Transaction::CATEGORY_UTILITIES,
+            'description' => 'Rent',
+            'amount' => 275,
+            'month' => $month,
+            'paid_by' => Transaction::PARTNER_MANAGER,
+        ]);
+
+        $response = $this->actingAsAdmin()->post(route('admin.moore-park.transactions.missing-utility-lines.store'), [
+            'month' => $month->format('Y-m-d'),
+            'utility_id' => $rentUtility->id,
+        ]);
+
+        $response->assertRedirect(route('admin.moore-park.dashboard', ['month' => $month->format('Y-m-d')]));
+        $response->assertSessionHasErrors('utility_id');
+        $response->assertSessionHasErrors([
+            'utility_id' => 'Rent is already covered by an expense this month.',
+        ]);
+
+        $this->assertDatabaseMissing('MoorePark_Transactions', [
+            'type' => Transaction::TYPE_UTILITY_EXPENSE,
+            'utility_id' => $rentUtility->id,
+        ]);
+    }
+
     public function test_real_expenses_and_split_unchanged_by_estimate_dedup_logic(): void
     {
         $month = Carbon::create(2026, 11, 1);
