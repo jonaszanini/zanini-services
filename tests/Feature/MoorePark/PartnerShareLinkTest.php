@@ -174,6 +174,8 @@ class PartnerShareLinkTest extends IntegrationTestCase
 
         $response->assertOk();
         $response->assertSee('Room Z');
+        $response->assertSee('Taylor');
+        $response->assertDontSee('Example');
         $response->assertDontSee('tenant-secret@example.test');
         $response->assertDontSee('5551234567');
         $response->assertDontSee('etransfer-secret@example.test');
@@ -243,5 +245,101 @@ class PartnerShareLinkTest extends IntegrationTestCase
             ->get(route('admin.moore-park.settings.index'))
             ->assertOk()
             ->assertSee('Gerar link para Whitney');
+    }
+
+    public function test_rent_table_shows_first_name_under_room_not_surname(): void
+    {
+        $month = Carbon::create(2026, 10, 1);
+        $token = Str::random(64);
+        $this->createActiveToken($token);
+
+        $guest = Guest::factory()->create([
+            'name' => 'Morgan Foxworth',
+            'email' => 'morgan-foxworth@example.test',
+        ]);
+
+        $room = Room::factory()->create(['name' => '1C']);
+
+        $assignment = Assignment::factory()->create([
+            'guest_id' => $guest->id,
+            'room_id' => $room->id,
+        ]);
+
+        Transaction::factory()->paid()->create([
+            'type' => Transaction::TYPE_RENT_INCOME,
+            'assignment_id' => $assignment->id,
+            'amount' => 800,
+            'month' => $month,
+        ]);
+
+        $response = $this->get(route('share.moore-park.show', ['token' => $token, 'month' => '2026-10-01']));
+
+        $response->assertOk();
+        $response->assertSee('1C', false);
+        $response->assertSee('Morgan', false);
+        $response->assertDontSee('Foxworth', false);
+        $response->assertDontSee('morgan-foxworth@example.test', false);
+    }
+
+    public function test_rent_table_received_amount_uses_paid_unpaid_colour_classes(): void
+    {
+        $month = Carbon::create(2026, 11, 1);
+        $token = Str::random(64);
+        $this->createActiveToken($token);
+
+        $paidRoom = Room::factory()->create(['name' => 'Paid Room']);
+        $paidAssignment = Assignment::factory()->create(['room_id' => $paidRoom->id]);
+
+        Transaction::factory()->paid()->create([
+            'type' => Transaction::TYPE_RENT_INCOME,
+            'assignment_id' => $paidAssignment->id,
+            'amount' => 600,
+            'month' => $month,
+        ]);
+
+        $unpaidRoom = Room::factory()->create(['name' => 'Unpaid Room']);
+        $unpaidAssignment = Assignment::factory()->create(['room_id' => $unpaidRoom->id]);
+
+        Transaction::factory()->paid()->create([
+            'type' => Transaction::TYPE_RENT_INCOME,
+            'assignment_id' => $unpaidAssignment->id,
+            'amount' => 200,
+            'month' => $month,
+        ]);
+
+        Transaction::factory()->create([
+            'type' => Transaction::TYPE_RENT_INCOME,
+            'assignment_id' => $unpaidAssignment->id,
+            'amount' => 600,
+            'status' => Transaction::STATUS_PENDING,
+            'month' => $month,
+        ]);
+
+        $response = $this->get(route('share.moore-park.show', ['token' => $token, 'month' => '2026-11-01']));
+
+        $response->assertOk();
+        $html = $response->getContent();
+        $this->assertIsString($html);
+
+        $this->assertMatchesRegularExpression(
+            '/Paid Room.*?admin-stat__value--positive.*?\$600\.00/s',
+            $html
+        );
+        $this->assertMatchesRegularExpression(
+            '/Unpaid Room.*?admin-stat__value--negative.*?\$200\.00/s',
+            $html
+        );
+    }
+
+    public function test_share_month_nav_buttons_have_accessible_labels(): void
+    {
+        $token = Str::random(64);
+        $this->createActiveToken($token);
+
+        $response = $this->get(route('share.moore-park.show', ['token' => $token]));
+
+        $response->assertOk();
+        $response->assertSee('aria-label="Previous month"', false);
+        $response->assertSee('aria-label="Next month"', false);
     }
 }

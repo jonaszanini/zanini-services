@@ -35,11 +35,29 @@
                 <button type="submit" class="admin-btn admin-btn--primary admin-btn--sm">Apply</button>
             </div>
         </form>
-        <div class="admin-month-nav" style="margin-top: 12px;">
-            <a href="{{ route('share.moore-park.show', ['token' => $shareToken, 'month' => $prevMonth]) }}" class="admin-btn admin-btn--ghost admin-btn--sm admin-month-nav__btn">&larr; Previous month</a>
-            <div class="admin-month-nav__label">{{ $month->format('F Y') }}</div>
-            <a href="{{ route('share.moore-park.show', ['token' => $shareToken, 'month' => $nextMonth]) }}" class="admin-btn admin-btn--ghost admin-btn--sm admin-month-nav__btn">Next month &rarr;</a>
-        </div>
+        <nav class="share-month-nav" style="margin-top: 12px;" aria-label="Month navigation">
+            <div class="share-month-nav__label">{{ $month->format('F Y') }}</div>
+            <div class="share-month-nav__arrows">
+                <a
+                    href="{{ route('share.moore-park.show', ['token' => $shareToken, 'month' => $prevMonth]) }}"
+                    class="admin-btn admin-btn--ghost share-month-nav__btn"
+                    aria-label="Previous month"
+                >
+                    <svg class="share-month-nav__icon" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <path fill="currentColor" d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/>
+                    </svg>
+                </a>
+                <a
+                    href="{{ route('share.moore-park.show', ['token' => $shareToken, 'month' => $nextMonth]) }}"
+                    class="admin-btn admin-btn--ghost share-month-nav__btn"
+                    aria-label="Next month"
+                >
+                    <svg class="share-month-nav__icon" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <path fill="currentColor" d="M8.59 16.59 13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.41z"/>
+                    </svg>
+                </a>
+            </div>
+        </nav>
         <div class="admin-form-actions" style="margin-top: 12px;">
             <button type="button" class="admin-btn admin-btn--ghost" data-share-print>Print / Save PDF</button>
         </div>
@@ -69,10 +87,22 @@
                     </thead>
                     <tbody>
                         @foreach ($report['tenant_rows'] as $row)
+                            @php
+                                $receivedClass = $row['received'] >= $row['billed']
+                                    ? 'admin-stat__value--positive'
+                                    : 'admin-stat__value--negative';
+                            @endphp
                             <tr>
-                                <td>{{ $row['label'] }}</td>
+                                <td>
+                                    <div>{{ $row['room_label'] }}</div>
+                                    @if ($row['tenant_first_name'])
+                                        <div class="admin-stat__sub">{{ $row['tenant_first_name'] }}</div>
+                                    @else
+                                        <div class="admin-stat__sub">Vacant</div>
+                                    @endif
+                                </td>
                                 <td>{{ $fmt($row['billed']) }}</td>
-                                <td>{{ $fmt($row['received']) }}</td>
+                                <td><span class="{{ $receivedClass }}">{{ $fmt($row['received']) }}</span></td>
                                 <td>{{ $fmt($row['unpaid']) }}</td>
                             </tr>
                         @endforeach

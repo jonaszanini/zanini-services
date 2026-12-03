@@ -21,7 +21,7 @@ class PartnerShareReportService
      * @return array{
      *     month: \Carbon\Carbon,
      *     figures: array<string, mixed>,
-     *     tenant_rows: list<array{label: string, billed: float, received: float, unpaid: float}>,
+     *     tenant_rows: list<array{room_label: string, tenant_first_name: ?string, billed: float, received: float, unpaid: float}>,
      *     expense_rows: list<array{label: string, amount: float, paid: bool, is_owner_cost: bool}>,
      *     distribution_rows: list<array{partner: string, amount: float}>
      * }
@@ -41,7 +41,7 @@ class PartnerShareReportService
     }
 
     /**
-     * @return list<array{label: string, billed: float, received: float, unpaid: float}>
+     * @return list<array{room_label: string, tenant_first_name: ?string, billed: float, received: float, unpaid: float}>
      */
     protected function tenantRentRows(Carbon $monthStart): array
     {
@@ -60,7 +60,8 @@ class PartnerShareReportService
 
             /** @var \App\Models\MoorePark\Transaction $first */
             $first = $lines->first();
-            $label = $this->publicTenantLabel($first->assignment);
+            $roomLabel = $this->publicRoomLabel($first->assignment);
+            $tenantFirstName = $this->publicTenantFirstName($first->assignment);
 
             $billed = round($lines->sum(fn (Transaction $transaction) => $transaction->expectedAmount()), 2);
             $received = round((float) $lines
@@ -84,14 +85,15 @@ class PartnerShareReportService
             }
 
             $rows[] = [
-                'label' => $label,
+                'room_label' => $roomLabel,
+                'tenant_first_name' => $tenantFirstName,
                 'billed' => $billed,
                 'received' => $received,
                 'unpaid' => round($unpaid, 2),
             ];
         }
 
-        usort($rows, fn (array $a, array $b) => strcmp($a['label'], $b['label']));
+        usort($rows, fn (array $a, array $b) => strcmp($a['room_label'], $b['room_label']));
 
         return $rows;
     }
@@ -142,7 +144,7 @@ class PartnerShareReportService
             ->all();
     }
 
-    protected function publicTenantLabel(?Assignment $assignment): string
+    protected function publicRoomLabel(?Assignment $assignment): string
     {
         if ($assignment === null) {
             return 'Room';
@@ -159,5 +161,17 @@ class PartnerShareReportService
         }
 
         return 'Tenant';
+    }
+
+    protected function publicTenantFirstName(?Assignment $assignment): ?string
+    {
+        if ($assignment?->guest === null) {
+            return null;
+        }
+
+        $parts = preg_split('/\s+/', trim($assignment->guest->name)) ?: [];
+        $first = $parts[0] ?? '';
+
+        return $first !== '' ? $first : null;
     }
 }
