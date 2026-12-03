@@ -346,6 +346,62 @@ class PartnerShareLinkTest extends IntegrationTestCase
         $response->assertSee('aria-label="Next month, September 2026"', false);
     }
 
+    public function test_share_page_uses_readable_cards_and_plain_partner_copy(): void
+    {
+        $month = Carbon::create(2026, 8, 1);
+        $token = Str::random(64);
+        $this->createActiveToken($token);
+
+        $assignment = Assignment::factory()->create(['monthly_rent' => 900]);
+
+        Transaction::factory()->paid()->create([
+            'type' => Transaction::TYPE_RENT_INCOME,
+            'assignment_id' => $assignment->id,
+            'amount' => 900,
+            'month' => $month,
+        ]);
+
+        Transaction::factory()->paid()->create([
+            'type' => Transaction::TYPE_SUPPLY_EXPENSE,
+            'amount' => 125.50,
+            'paid_by' => Transaction::PARTNER_LANDLORD,
+            'month' => $month,
+            'description' => 'Share layout test supply',
+        ]);
+
+        Transaction::factory()->create([
+            'type' => Transaction::TYPE_SUPPLY_EXPENSE,
+            'amount' => 40,
+            'status' => Transaction::STATUS_PENDING,
+            'month' => $month,
+            'description' => 'Share layout test pending',
+        ]);
+
+        $figures = app(SplitEngineService::class)->calculateForMonth($month);
+
+        $response = $this->get(route('share.moore-park.show', ['token' => $token, 'month' => '2026-08-01']));
+
+        $response->assertOk();
+        $html = $response->getContent();
+        $this->assertIsString($html);
+
+        $response->assertDontSee('<table class="admin-table">', false);
+        $response->assertDontSee('admin-table-scroll', false);
+        $response->assertDontSee('Reimbursement (out-of-pocket)', false);
+        $response->assertDontSee('Percentage split of net balance', false);
+        $response->assertDontSee('Remaining to distribute', false);
+
+        $response->assertSee('share-detail-card', false);
+        $response->assertSee('Money in minus money out for August 2026', false);
+        $response->assertSee('You get $'.number_format($figures['total_share'][Transaction::PARTNER_LANDLORD], 2), false);
+        $response->assertSee('Jonas gets $'.number_format($figures['total_share'][Transaction::PARTNER_MANAGER], 2), false);
+        $response->assertSee('Your '.$figures['split_percentages'][Transaction::PARTNER_LANDLORD].'% of the profit:', false);
+        $response->assertSee('Still to be paid:', false);
+        $response->assertSee('Not paid', false);
+        $response->assertSee('$125.50', false);
+        $response->assertSee('Paid back for bills you paid: $125.50', false);
+    }
+
     public function test_share_month_nav_shows_adjacent_month_abbreviations(): void
     {
         $token = Str::random(64);
