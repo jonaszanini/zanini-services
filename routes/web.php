@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\Auth\LoginController;
+use App\Http\Controllers\Admin\BookStudio\BookStudioController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\ItemController;
 use App\Http\Controllers\Admin\MoorePark\AssignmentController as MoorePark_AssignmentController;
@@ -124,5 +125,29 @@ Route::prefix('admin')->name('admin.')->middleware(['auth'])->group(function () 
         Route::put('/short-stays/{shortStay}', [MoorePark_ShortStayController::class, 'update'])->name('short-stays.update');
         Route::post('/short-stays/{shortStay}/mark-paid', [MoorePark_ShortStayController::class, 'markPaid'])->name('short-stays.mark-paid');
         Route::delete('/short-stays/{shortStay}', [MoorePark_ShortStayController::class, 'destroy'])->name('short-stays.destroy');
+    });
+
+    Route::prefix('book-studio')->name('book-studio.')->group(function () {
+        Route::get('/', [BookStudioController::class, 'index'])->name('index');
+        Route::get('/pricing', [BookStudioController::class, 'pricing'])->name('pricing');
+        Route::get('/media/{bookCode}/{filename}', [BookStudioController::class, 'media'])
+            ->where('bookCode', '[A-Za-z0-9_-]+')
+            ->where('filename', '[A-Za-z0-9._-]+')
+            ->name('media');
+        Route::get('/{book}', [BookStudioController::class, 'show'])->name('show');
+        Route::put('/{book}/status', [BookStudioController::class, 'updateStatus'])->name('update-status');
+        Route::post('/{book}/initialize-pages', [BookStudioController::class, 'initializePages'])->name('initialize-pages');
+        Route::post('/{book}/import-json', [BookStudioController::class, 'importJson'])->name('import-json');
+        Route::post('/{book}/batch-upload', [BookStudioController::class, 'batchUpload'])->name('batch-upload');
+        Route::get('/{book}/export-pdf', [BookStudioController::class, 'exportPdf'])->name('export-pdf');
+        Route::put('/{book}/pages/{pageNumber}', [BookStudioController::class, 'updatePage'])
+            ->where('pageNumber', '[0-9]+')
+            ->name('pages.update');
+        Route::post('/{book}/pages/{pageNumber}/image', [BookStudioController::class, 'uploadPageImage'])
+            ->where('pageNumber', '[0-9]+')
+            ->name('pages.upload-image');
+        Route::delete('/{book}/pages/{pageNumber}/image', [BookStudioController::class, 'deletePageImage'])
+            ->where('pageNumber', '[0-9]+')
+            ->name('pages.delete-image');
     });
 });

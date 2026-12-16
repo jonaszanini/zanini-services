@@ -879,6 +879,1122 @@
     refresh();
   }
 
+  function initBookStudio() {
+    initBookStudioPricing();
+
+    var studio = document.querySelector("[data-bs-studio]");
+    if (!studio) {
+      return;
+    }
+
+    var csrfToken = studio.getAttribute("data-bs-csrf") || "";
+    var bookCode = studio.getAttribute("data-bs-book-code") || "";
+    var uploadUrlTemplate = studio.getAttribute("data-bs-upload-url-template") || "";
+    var totalPages = 32;
+    var pages = [];
+
+    try {
+      pages = JSON.parse(studio.getAttribute("data-bs-flipbook-pages") || "[]");
+      if (Array.isArray(pages) && pages.length > 0) {
+        totalPages = pages.length;
+      }
+    } catch (err) {
+      pages = [];
+    }
+
+    var SECTION_LABELS = {
+      front_matter: "Front Matter",
+      story_illustration: "Full-Bleed Illustration",
+      story_text: "Text Page + Vignettes",
+      back_matter: "Back Matter",
+    };
+
+    function getPageByNumber(pageNumber) {
+      for (var i = 0; i < pages.length; i++) {
+        if (Number(pages[i].page_number) === Number(pageNumber)) {
+          return pages[i];
+        }
+      }
+      return null;
+    }
+
+    function copyTextWithFallback(text, onDone) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(onDone, function () {
+          fallbackCopy(text);
+          onDone();
+        });
+        return;
+      }
+      fallbackCopy(text);
+      onDone();
+    }
+
+    function fallbackCopy(text) {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "readonly");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+      } catch (e) {
+        // Ignore copy failure
+      }
+      document.body.removeChild(ta);
+    }
+
+    function extractPageNumberFromFilename(filename) {
+      var stem = String(filename || "").replace(/\.[^/.]+$/, "");
+      var m = stem.match(/(?:^|[^a-zA-Z0-9])(?:page|pg|pag|p)[-_ \t]*0*(\d{1,2})(?:$|[^0-9])/i);
+      if (m) {
+        var n1 = parseInt(m[1], 10);
+        return n1 >= 1 && n1 <= 32 ? n1 : null;
+      }
+      var mPure = stem.match(/^0*(\d{1,2})$/);
+      if (mPure) {
+        var n2 = parseInt(mPure[1], 10);
+        return n2 >= 1 && n2 <= 32 ? n2 : null;
+      }
+      var stripped = stem.replace(/^[A-Za-z]\d{2}[-_ \t]+/, "");
+      var mLead = stripped.match(/^0*(\d{1,2})(?:$|[^0-9])/);
+      if (mLead) {
+        var n3 = parseInt(mLead[1], 10);
+        return n3 >= 1 && n3 <= 32 ? n3 : null;
+      }
+      return null;
+    }
+
+    function refreshStudioStats() {
+      var cards = studio.querySelectorAll("[data-bs-page-card]");
+      var uploaded = 0;
+      var printReady = 0;
+
+      cards.forEach(function (card) {
+        if (card.getAttribute("data-bs-has-image") === "1") {
+          uploaded++;
+        }
+        if (card.getAttribute("data-bs-print-ready") === "1") {
+          printReady++;
+        }
+      });
+
+      var uploadedEl = studio.querySelector("[data-bs-uploaded-count]");
+      var readyEl = studio.querySelector("[data-bs-print-ready-count]");
+      var barEl = studio.querySelector("[data-bs-progress-bar]");
+      var fillEl = studio.querySelector("[data-bs-progress-fill]");
+      var pct = totalPages > 0 ? Math.min(100, Math.round((uploaded / totalPages) * 100)) : 0;
+
+      if (uploadedEl) uploadedEl.textContent = String(uploaded);
+      if (readyEl) readyEl.textContent = String(printReady);
+      if (barEl) barEl.setAttribute("aria-valuenow", String(pct));
+      if (fillEl) {
+        fillEl.style.width = pct + "%";
+        fillEl.classList.toggle("is-complete", printReady === totalPages && totalPages > 0);
+      }
+    }
+
+    function renderPaperPreview(container, pageObj, isFlipbook) {
+      container.innerHTML = "";
+      var paper = document.createElement("div");
+      paper.className = isFlipbook ? "bs-flipbook__paper" : "bs-page-preview__paper";
+
+      var top = document.createElement("div");
+      top.className = isFlipbook ? "bs-flipbook__paper-badge" : "bs-page-preview__paper-top";
+      top.textContent = "Page " + pageObj.page_number + " · " + (pageObj.section_label || SECTION_LABELS[pageObj.section_type] || "");
+      paper.appendChild(top);
+
+      if (isFlipbook) {
+        var body = document.createElement("div");
+        body.className = "bs-flipbook__paper-body";
+
+        var title = document.createElement("h3");
+        title.className = "bs-flipbook__paper-title";
+        title.textContent = pageObj.page_title || "";
+        body.appendChild(title);
+
+        var text = document.createElement("p");
+        text.className = "bs-flipbook__paper-text";
+        text.textContent = pageObj.page_text || "";
+        body.appendChild(text);
+
+        var uploadBtn = document.createElement("button");
+        uploadBtn.type = "button";
+        uploadBtn.className = "admin-btn admin-btn--sm bs-flipbook__paper-upload";
+        uploadBtn.textContent = "+ Upload Image";
+        uploadBtn.setAttribute("data-bs-flipbook-upload-page", String(pageObj.page_number));
+        body.appendChild(uploadBtn);
+
+        paper.appendChild(body);
+      } else {
+        var cardTitle = document.createElement("div");
+        cardTitle.className = "bs-page-preview__paper-title";
+        cardTitle.textContent = pageObj.page_title || "";
+        paper.appendChild(cardTitle);
+
+        var cardText = document.createElement("div");
+        cardText.className = "bs-page-preview__paper-text";
+        var rawText = pageObj.page_text || "";
+        cardText.textContent = rawText.length > 160 ? rawText.slice(0, 157) + "..." : rawText;
+        paper.appendChild(cardText);
+      }
+
+      if (pageObj.show_page_number) {
+        var num = document.createElement("div");
+        num.className = isFlipbook ? "bs-flipbook__paper-num" : "bs-page-preview__paper-num";
+        num.textContent = String(pageObj.page_number);
+        paper.appendChild(num);
+      } else if (isFlipbook) {
+        var spacer = document.createElement("div");
+        spacer.className = "bs-flipbook__paper-num";
+        paper.appendChild(spacer);
+      }
+
+      container.appendChild(paper);
+    }
+
+    function updateCardImageState(pageNumber, pageData) {
+      var card = studio.querySelector('[data-bs-page-card="' + pageNumber + '"]');
+      var pageObj = getPageByNumber(pageNumber);
+
+      if (pageObj) {
+        pageObj.image_url = pageData.image_url || null;
+        pageObj.image_width = pageData.image_width ? Number(pageData.image_width) : null;
+        pageObj.image_height = pageData.image_height ? Number(pageData.image_height) : null;
+        pageObj.file_size_mb = pageData.file_size_mb !== null && pageData.file_size_mb !== undefined ? Number(pageData.file_size_mb) : null;
+        pageObj.is_print_ready = Boolean(pageData.is_print_ready);
+      }
+
+      if (!card) {
+        return;
+      }
+
+      var hasImg = Boolean(pageData.image_url);
+      var isReady = Boolean(pageData.is_print_ready);
+      card.setAttribute("data-bs-has-image", hasImg ? "1" : "0");
+      card.setAttribute("data-bs-print-ready", isReady ? "1" : "0");
+
+      var previewEl = card.querySelector("[data-bs-page-preview]");
+      if (previewEl) {
+        if (hasImg) {
+          previewEl.innerHTML = "";
+          var img = document.createElement("img");
+          img.src = pageData.image_url;
+          img.alt = bookCode + " Page " + pageNumber + " illustration";
+          img.className = "bs-page-preview__img";
+          previewEl.appendChild(img);
+        } else if (pageObj) {
+          renderPaperPreview(previewEl, pageObj, false);
+        }
+      }
+
+      var dpiWrap = card.querySelector("[data-bs-dpi-badge]");
+      if (dpiWrap) {
+        dpiWrap.innerHTML = "";
+        var badge = document.createElement("div");
+        if (isReady) {
+          badge.className = "bs-dpi-badge bs-dpi-badge--ok";
+          badge.textContent = "\u2713 Print Ready (300 DPI)";
+        } else if (hasImg) {
+          badge.className = "bs-dpi-badge bs-dpi-badge--warn";
+          badge.textContent = "\u26A0 Low Res (Upscale before Lulu)";
+        } else {
+          badge.className = "bs-dpi-badge bs-dpi-badge--empty";
+          badge.textContent = "No Image Uploaded (Target: 2625\u00D72625px)";
+        }
+        dpiWrap.appendChild(badge);
+
+        if (hasImg && pageData.image_width && pageData.image_height) {
+          var meta = document.createElement("div");
+          meta.className = "bs-dpi-meta";
+          var mb = Number(pageData.file_size_mb || 0).toFixed(2);
+          meta.textContent = pageData.image_width + "\u00D7" + pageData.image_height + "px \u2022 " + mb + " MB";
+          dpiWrap.appendChild(meta);
+        }
+      }
+
+      var uploadBtnText = card.querySelector("[data-bs-upload-btn-text]");
+      if (uploadBtnText) {
+        uploadBtnText.textContent = hasImg ? "Replace Image" : "Upload Image";
+      }
+
+      var deleteForm = card.querySelector("[data-bs-page-delete-form]");
+      if (deleteForm) {
+        deleteForm.hidden = !hasImg;
+      }
+
+      refreshStudioStats();
+    }
+
+    // 1. Book jumper
+    var bookJumper = studio.querySelector("[data-bs-book-jump]");
+    if (bookJumper) {
+      bookJumper.addEventListener("change", function () {
+        if (bookJumper.value) {
+          window.location.assign(bookJumper.value);
+        }
+      });
+    }
+
+    // 2. Page section & status filters
+    var activeFilter = "all";
+    var filterPills = studio.querySelectorAll("[data-bs-page-filters] [data-bs-filter]");
+    var filterCountEl = studio.querySelector("[data-bs-filter-count]");
+
+    function applyPageFilter() {
+      var cards = studio.querySelectorAll("[data-bs-page-card]");
+      var visible = 0;
+
+      cards.forEach(function (card) {
+        var section = card.getAttribute("data-bs-section") || "";
+        var hasImage = card.getAttribute("data-bs-has-image") === "1";
+        var printReady = card.getAttribute("data-bs-print-ready") === "1";
+        var show = true;
+
+        if (activeFilter === "front_matter") {
+          show = section === "front_matter";
+        } else if (activeFilter === "story") {
+          show = section === "story_illustration" || section === "story_text";
+        } else if (activeFilter === "back_matter") {
+          show = section === "back_matter";
+        } else if (activeFilter === "missing") {
+          show = !hasImage;
+        } else if (activeFilter === "low_res") {
+          show = hasImage && !printReady;
+        }
+
+        card.hidden = !show;
+        if (show) {
+          visible++;
+        }
+      });
+
+      if (filterCountEl) {
+        filterCountEl.textContent = "Showing " + visible + " of " + cards.length + " pages";
+      }
+    }
+
+    filterPills.forEach(function (pill) {
+      pill.addEventListener("click", function () {
+        activeFilter = pill.getAttribute("data-bs-filter") || "all";
+        filterPills.forEach(function (p) {
+          p.classList.toggle("is-active", p === pill);
+        });
+        applyPageFilter();
+      });
+    });
+
+    // 3. Copy Full Image Prompt
+    studio.querySelectorAll("[data-bs-copy-prompt]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var pageNumber = parseInt(btn.getAttribute("data-bs-page-number") || "0", 10);
+        var card = studio.querySelector('[data-bs-page-card="' + pageNumber + '"]');
+        if (!card) {
+          return;
+        }
+
+        var titleField = card.querySelector('[data-bs-field="page_title"]');
+        var textField = card.querySelector('[data-bs-field="page_text"]');
+        var promptField = card.querySelector('[data-bs-field="illustration_prompt"]');
+        var showNumField = card.querySelector('[data-bs-field="show_page_number"]');
+
+        var pageTitle = titleField ? titleField.value : "";
+        var pageText = textField ? textField.value : "";
+        var illPrompt = promptField ? promptField.value : "";
+        var includeNum = showNumField ? showNumField.checked : pageNumber >= 7;
+
+        var rule = includeNum
+          ? 'Include small, discreet centered page number "' + pageNumber + '" at the bottom margin in Roboto Medium font.'
+          : "Do NOT display any page number on this front-matter page.";
+
+        var fullPrompt =
+          "Create another image.\n" +
+          pageTitle +
+          "\n\nText:\n\"" +
+          pageText +
+          "\"\n\nPage Number Rule:\n" +
+          rule +
+          "\n\nIllustration:\n" +
+          illPrompt;
+
+        var originalHtml = btn.innerHTML;
+        copyTextWithFallback(fullPrompt, function () {
+          btn.textContent = "\u2713 Prompt Copied!";
+          window.setTimeout(function () {
+            btn.innerHTML = originalHtml;
+          }, 2000);
+        });
+      });
+    });
+
+    // 4. Inline Page AJAX Save
+    studio.querySelectorAll("[data-bs-page-form]").forEach(function (form) {
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+
+        var card = form.closest("[data-bs-page-card]");
+        var pageNumber = card ? parseInt(card.getAttribute("data-bs-page-card") || "0", 10) : 0;
+        var saveBtn = form.querySelector("[data-bs-save-btn]");
+        var statusEl = form.querySelector("[data-bs-save-status]");
+
+        if (saveBtn) saveBtn.disabled = true;
+        if (statusEl) {
+          statusEl.className = "bs-save-status";
+          statusEl.textContent = "Saving...";
+        }
+
+        fetch(form.action, {
+          method: "POST",
+          headers: {
+            Accept: "application/json",
+            "X-CSRF-TOKEN": csrfToken,
+          },
+          body: new FormData(form),
+        })
+          .then(function (resp) {
+            return resp.json().then(function (data) {
+              return { ok: resp.ok, data: data };
+            });
+          })
+          .then(function (res) {
+            if (!res.ok) {
+              throw new Error((res.data && res.data.message) || "Save failed");
+            }
+
+            var titleInput = form.querySelector('[data-bs-field="page_title"]');
+            var sectionSelect = form.querySelector('[data-bs-field="section_type"]');
+            var textInput = form.querySelector('[data-bs-field="page_text"]');
+            var promptInput = form.querySelector('[data-bs-field="illustration_prompt"]');
+            var showNumInput = form.querySelector('[data-bs-field="show_page_number"]');
+
+            var newTitle = titleInput ? titleInput.value : "";
+            var newSection = sectionSelect ? sectionSelect.value : "";
+            var newText = textInput ? textInput.value : "";
+            var newPrompt = promptInput ? promptInput.value : "";
+            var newShowNum = showNumInput ? showNumInput.checked : pageNumber >= 7;
+
+            if (card) {
+              card.setAttribute("data-bs-section", newSection);
+              var titleBadge = card.querySelector("[data-bs-card-title]");
+              var secBadge = card.querySelector("[data-bs-section-badge]");
+              if (titleBadge) titleBadge.textContent = newTitle;
+              if (secBadge) secBadge.textContent = SECTION_LABELS[newSection] || newSection;
+
+              if (card.getAttribute("data-bs-has-image") !== "1") {
+                var previewEl = card.querySelector("[data-bs-page-preview]");
+                var tempObj = {
+                  page_number: pageNumber,
+                  section_type: newSection,
+                  section_label: SECTION_LABELS[newSection] || newSection,
+                  page_title: newTitle,
+                  page_text: newText,
+                  show_page_number: newShowNum,
+                };
+                if (previewEl) renderPaperPreview(previewEl, tempObj, false);
+              }
+            }
+
+            var pageObj = getPageByNumber(pageNumber);
+            if (pageObj) {
+              pageObj.page_title = newTitle;
+              pageObj.section_type = newSection;
+              pageObj.section_label = SECTION_LABELS[newSection] || newSection;
+              pageObj.page_text = newText;
+              pageObj.illustration_prompt = newPrompt;
+              pageObj.show_page_number = newShowNum;
+            }
+
+            if (statusEl) {
+              statusEl.className = "bs-save-status is-saved";
+              statusEl.textContent = "Saved!";
+              window.setTimeout(function () {
+                if (statusEl.textContent === "Saved!") {
+                  statusEl.textContent = "";
+                }
+              }, 2500);
+            }
+          })
+          .catch(function (err) {
+            if (statusEl) {
+              statusEl.className = "bs-save-status is-error";
+              statusEl.textContent = err.message || "Error saving changes";
+            }
+          })
+          .finally(function () {
+            if (saveBtn) saveBtn.disabled = false;
+          });
+      });
+    });
+
+    // 5. Individual Page Image Upload & Delete
+    function uploadSinglePageFile(pageNumber, file, feedbackEl, onComplete) {
+      var url = uploadUrlTemplate.replace("__PAGE__", String(pageNumber));
+      var formData = new FormData();
+      formData.append("image", file);
+      if (csrfToken) {
+        formData.append("_token", csrfToken);
+      }
+
+      if (feedbackEl) {
+        feedbackEl.className = "bs-upload-feedback";
+        feedbackEl.textContent = "Uploading image...";
+      }
+
+      return fetch(url, {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "X-CSRF-TOKEN": csrfToken,
+        },
+        body: formData,
+      })
+        .then(function (resp) {
+          return resp.json().then(function (data) {
+            return { ok: resp.ok, data: data };
+          });
+        })
+        .then(function (res) {
+          if (!res.ok) {
+            var msg = (res.data && res.data.message) || "Upload failed";
+            if (res.data && res.data.errors && res.data.errors.image) {
+              msg = res.data.errors.image[0] || msg;
+            }
+            throw new Error(msg);
+          }
+
+          var pageData = res.data.page || res.data.data || res.data;
+          if (pageData && pageData.image_url) {
+            updateCardImageState(pageNumber, pageData);
+            if (feedbackEl) {
+              feedbackEl.className = "bs-upload-feedback is-success";
+              feedbackEl.textContent = "Uploaded!";
+            }
+            if (onComplete) onComplete(pageData);
+          } else {
+            window.location.reload();
+          }
+          return pageData;
+        })
+        .catch(function (err) {
+          if (feedbackEl) {
+            feedbackEl.className = "bs-upload-feedback is-error";
+            feedbackEl.textContent = err.message || "Upload failed";
+          }
+          throw err;
+        });
+    }
+
+    studio.querySelectorAll("[data-bs-page-upload-form]").forEach(function (form) {
+      var fileInput = form.querySelector("[data-bs-page-file-input]");
+      var feedbackEl = form.querySelector("[data-bs-upload-feedback]");
+      var card = form.closest("[data-bs-page-card]");
+      var pageNumber = card ? parseInt(card.getAttribute("data-bs-page-card") || "0", 10) : 0;
+
+      if (!fileInput || !pageNumber) {
+        return;
+      }
+
+      fileInput.addEventListener("change", function () {
+        if (!fileInput.files || !fileInput.files.length) {
+          return;
+        }
+        var file = fileInput.files[0];
+        uploadSinglePageFile(pageNumber, file, feedbackEl).catch(function () {
+          // Error message already displayed in feedbackEl
+        });
+      });
+    });
+
+    studio.querySelectorAll("[data-bs-page-delete-form]").forEach(function (form) {
+      form.addEventListener("submit", function (e) {
+        if (e.defaultPrevented) {
+          return;
+        }
+        e.preventDefault();
+
+        var card = form.closest("[data-bs-page-card]");
+        var pageNumber = card ? parseInt(card.getAttribute("data-bs-page-card") || "0", 10) : 0;
+        var btn = form.querySelector("[data-bs-delete-image-btn]");
+        if (btn) btn.disabled = true;
+
+        fetch(form.action, {
+          method: "POST",
+          headers: {
+            Accept: "application/json",
+            "X-CSRF-TOKEN": csrfToken,
+          },
+          body: new FormData(form),
+        })
+          .then(function (resp) {
+            if (!resp.ok) {
+              throw new Error("Delete failed");
+            }
+            return resp.json().catch(function () {
+              return {};
+            });
+          })
+          .then(function () {
+            updateCardImageState(pageNumber, {
+              image_url: null,
+              image_width: null,
+              image_height: null,
+              file_size_mb: null,
+              is_print_ready: false,
+            });
+          })
+          .catch(function () {
+            window.location.reload();
+          })
+          .finally(function () {
+            if (btn) btn.disabled = false;
+          });
+      });
+    });
+
+    // 6. JSON Import Modal
+    var jsonForm = document.querySelector("[data-bs-json-form]");
+    if (jsonForm) {
+      var jsonInput = jsonForm.querySelector("[data-bs-json-input]");
+      var jsonError = jsonForm.querySelector("[data-bs-json-error]");
+      var jsonValid = jsonForm.querySelector("[data-bs-json-valid]");
+      var loadJsonBtn = jsonForm.querySelector("[data-bs-load-json]");
+      var formatJsonBtn = jsonForm.querySelector("[data-bs-format-json]");
+
+      function validateJsonField(prettyFormat) {
+        if (!jsonInput) return false;
+        if (jsonError) {
+          jsonError.hidden = true;
+          jsonError.textContent = "";
+        }
+        if (jsonValid) {
+          jsonValid.hidden = true;
+          jsonValid.textContent = "";
+        }
+
+        var raw = jsonInput.value.trim();
+        if (!raw) {
+          if (jsonError) {
+            jsonError.textContent = "Please paste a JSON payload first.";
+            jsonError.hidden = false;
+          }
+          return false;
+        }
+
+        try {
+          var parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.pages) || parsed.pages.length === 0) {
+            throw new Error('JSON must contain a non-empty "pages" array.');
+          }
+          if (parsed.book_code && String(parsed.book_code).toUpperCase() !== bookCode.toUpperCase()) {
+            throw new Error('JSON "book_code" (' + parsed.book_code + ') does not match current book (' + bookCode + ").");
+          }
+          if (prettyFormat) {
+            jsonInput.value = JSON.stringify(parsed, null, 2);
+          }
+          if (jsonValid) {
+            jsonValid.textContent = "\u2713 Valid JSON (" + parsed.pages.length + " pages ready to upsert).";
+            jsonValid.hidden = false;
+          }
+          return true;
+        } catch (err) {
+          if (jsonError) {
+            jsonError.textContent = "Invalid JSON: " + err.message;
+            jsonError.hidden = false;
+          }
+          return false;
+        }
+      }
+
+      if (loadJsonBtn && jsonInput) {
+        loadJsonBtn.addEventListener("click", function () {
+          jsonInput.value = loadJsonBtn.getAttribute("data-bs-load-json") || "";
+          validateJsonField(true);
+        });
+      }
+
+      if (formatJsonBtn) {
+        formatJsonBtn.addEventListener("click", function () {
+          validateJsonField(true);
+        });
+      }
+
+      jsonForm.addEventListener("submit", function (e) {
+        if (!validateJsonField(false)) {
+          e.preventDefault();
+        }
+      });
+    }
+
+    // 7. Batch Upload Drag & Drop + Sequential Upload
+    var batchForm = document.querySelector("[data-bs-batch-form]");
+    if (batchForm) {
+      var dropzone = batchForm.querySelector("[data-bs-dropzone]");
+      var batchInput = batchForm.querySelector("[data-bs-batch-input]");
+      var previewList = batchForm.querySelector("[data-bs-batch-preview]");
+      var progressWrap = batchForm.querySelector("[data-bs-batch-progress]");
+      var progressLabel = batchForm.querySelector("[data-bs-batch-progress-label]");
+      var progressPct = batchForm.querySelector("[data-bs-batch-progress-pct]");
+      var progressFill = batchForm.querySelector("[data-bs-batch-progress-fill]");
+      var startAjaxBtn = batchForm.querySelector("[data-bs-batch-ajax-start]");
+      var batchQueue = [];
+
+      function renderBatchFiles(fileList) {
+        batchQueue = [];
+        if (!previewList) return;
+        previewList.innerHTML = "";
+
+        var files = Array.prototype.slice.call(fileList || []).slice(0, 32);
+        if (!files.length) {
+          previewList.hidden = true;
+          if (startAjaxBtn) startAjaxBtn.disabled = true;
+          return;
+        }
+
+        var matchedCount = 0;
+        files.forEach(function (file, idx) {
+          var pageNum = extractPageNumberFromFilename(file.name);
+          var sizeMb = file.size / 1048576;
+          var tooLarge = sizeMb > 25;
+          var isMatched = pageNum !== null && !tooLarge;
+
+          var item = document.createElement("div");
+          item.className = "bs-batch-item";
+          item.setAttribute("data-bs-batch-idx", String(idx));
+
+          var nameEl = document.createElement("span");
+          nameEl.className = "bs-batch-item__name";
+          nameEl.textContent = file.name;
+          item.appendChild(nameEl);
+
+          var metaEl = document.createElement("span");
+          metaEl.className = "bs-batch-item__meta";
+
+          var sizeSpan = document.createElement("span");
+          sizeSpan.textContent = sizeMb.toFixed(2) + " MB";
+          metaEl.appendChild(sizeSpan);
+
+          var statusSpan = document.createElement("span");
+          statusSpan.className = "bs-batch-item__status";
+          statusSpan.setAttribute("data-bs-batch-item-status", String(idx));
+
+          if (tooLarge) {
+            statusSpan.classList.add("bs-batch-item__status--error");
+            statusSpan.textContent = "\u2717 Exceeds 25 MB";
+          } else if (pageNum === null) {
+            statusSpan.classList.add("bs-batch-item__status--warn");
+            statusSpan.textContent = "\u26A0 Unmatched filename";
+          } else {
+            statusSpan.classList.add("bs-batch-item__status--ok");
+            statusSpan.textContent = "\u2192 Page " + pageNum;
+            matchedCount++;
+          }
+
+          metaEl.appendChild(statusSpan);
+          item.appendChild(metaEl);
+          previewList.appendChild(item);
+
+          batchQueue.push({
+            idx: idx,
+            file: file,
+            pageNumber: pageNum,
+            valid: isMatched,
+            statusEl: statusSpan,
+          });
+        });
+
+        previewList.hidden = false;
+        if (startAjaxBtn) {
+          startAjaxBtn.disabled = matchedCount === 0;
+        }
+      }
+
+      if (batchInput) {
+        batchInput.addEventListener("change", function () {
+          renderBatchFiles(batchInput.files);
+        });
+      }
+
+      if (dropzone && batchInput) {
+        ["dragenter", "dragover"].forEach(function (evtName) {
+          dropzone.addEventListener(evtName, function (e) {
+            e.preventDefault();
+            dropzone.classList.add("is-dragover");
+          });
+        });
+
+        ["dragleave", "drop"].forEach(function (evtName) {
+          dropzone.addEventListener(evtName, function (e) {
+            e.preventDefault();
+            dropzone.classList.remove("is-dragover");
+          });
+        });
+
+        dropzone.addEventListener("drop", function (e) {
+          if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+            try {
+              batchInput.files = e.dataTransfer.files;
+            } catch (err) {
+              // Ignore readonly FileList assignment in older browsers; queue still works
+            }
+            renderBatchFiles(e.dataTransfer.files);
+          }
+        });
+      }
+
+      if (startAjaxBtn) {
+        startAjaxBtn.addEventListener("click", function () {
+          var items = batchQueue.filter(function (entry) {
+            return entry.valid;
+          });
+          if (!items.length) {
+            return;
+          }
+
+          startAjaxBtn.disabled = true;
+          if (progressWrap) progressWrap.hidden = false;
+
+          var completed = 0;
+          var failed = 0;
+
+          function updateBar() {
+            var pct = Math.round((completed / items.length) * 100);
+            if (progressLabel) {
+              progressLabel.textContent = "Uploading " + completed + " / " + items.length + "...";
+            }
+            if (progressPct) progressPct.textContent = pct + "%";
+            if (progressFill) progressFill.style.width = pct + "%";
+          }
+
+          function next(index) {
+            if (index >= items.length) {
+              if (progressLabel) {
+                progressLabel.textContent =
+                  failed === 0
+                    ? "Completed " + items.length + " / " + items.length + " uploads!"
+                    : "Finished with " + (items.length - failed) + " uploaded, " + failed + " failed.";
+              }
+              if (progressFill) {
+                progressFill.classList.toggle("is-complete", failed === 0);
+              }
+              startAjaxBtn.disabled = false;
+              return;
+            }
+
+            var entry = items[index];
+            entry.statusEl.className = "bs-batch-item__status";
+            entry.statusEl.textContent = "Uploading to Page " + entry.pageNumber + "...";
+
+            uploadSinglePageFile(entry.pageNumber, entry.file, null)
+              .then(function () {
+                entry.statusEl.className = "bs-batch-item__status bs-batch-item__status--ok";
+                entry.statusEl.textContent = "\u2713 Page " + entry.pageNumber + " saved";
+              })
+              .catch(function (err) {
+                failed++;
+                entry.statusEl.className = "bs-batch-item__status bs-batch-item__status--error";
+                entry.statusEl.textContent = "\u2717 " + (err.message || "Error");
+              })
+              .finally(function () {
+                completed++;
+                updateBar();
+                next(index + 1);
+              });
+          }
+
+          updateBar();
+          next(0);
+        });
+      }
+    }
+
+    // 8. Flipbook Emulator
+    var flipModal = document.querySelector("[data-bs-flipbook-modal]");
+    var flipDialog = flipModal ? flipModal.querySelector("[data-bs-flipbook-dialog]") : null;
+    var flipLeft = flipModal ? flipModal.querySelector("[data-bs-flipbook-left]") : null;
+    var flipRight = flipModal ? flipModal.querySelector("[data-bs-flipbook-right]") : null;
+    var flipIndicator = flipModal ? flipModal.querySelector("[data-bs-flipbook-indicator]") : null;
+    var flipJump = flipModal ? flipModal.querySelector("[data-bs-flipbook-jump]") : null;
+    var flipPrev = flipModal ? flipModal.querySelector("[data-bs-flipbook-prev]") : null;
+    var flipNext = flipModal ? flipModal.querySelector("[data-bs-flipbook-next]") : null;
+    var flipFullscreen = flipModal ? flipModal.querySelector("[data-bs-flipbook-fullscreen]") : null;
+    var currentSpread = 0; // 0..16
+    var totalSpreads = Math.floor(totalPages / 2) + 1; // 17 for 32 pages
+
+    function spreadPages(spreadIndex) {
+      if (spreadIndex === 0) {
+        return { left: null, right: 1 };
+      }
+      if (spreadIndex >= totalSpreads - 1) {
+        return { left: totalPages, right: null };
+      }
+      var leftNum = spreadIndex * 2;
+      var rightNum = leftNum + 1;
+      return {
+        left: leftNum <= totalPages ? leftNum : null,
+        right: rightNum <= totalPages ? rightNum : null,
+      };
+    }
+
+    function renderFlipSlot(slotEl, pageNumber, sideLabel) {
+      if (!slotEl) return;
+      slotEl.innerHTML = "";
+
+      if (pageNumber === null) {
+        var cover = document.createElement("div");
+        cover.className = "bs-flipbook__cover-back";
+        var strong = document.createElement("strong");
+        strong.textContent = sideLabel;
+        var span = document.createElement("span");
+        span.textContent = bookCode + " · 8.5\" \u00D7 8.5\" Square Edition";
+        cover.appendChild(strong);
+        cover.appendChild(span);
+        slotEl.appendChild(cover);
+        return;
+      }
+
+      var pageObj = getPageByNumber(pageNumber);
+      if (!pageObj) return;
+
+      var wrap = document.createElement("div");
+      wrap.className = "bs-flipbook__page";
+
+      var tag = document.createElement("span");
+      tag.className = "bs-flipbook__page-tag";
+      tag.textContent = "p. " + pageObj.page_number;
+      wrap.appendChild(tag);
+
+      if (pageObj.image_url) {
+        var img = document.createElement("img");
+        img.src = pageObj.image_url;
+        img.alt = "Page " + pageObj.page_number;
+        img.className = "bs-flipbook__page-img";
+        wrap.appendChild(img);
+      } else {
+        renderPaperPreview(wrap, pageObj, true);
+        wrap.insertBefore(tag, wrap.firstChild);
+      }
+
+      slotEl.appendChild(wrap);
+    }
+
+    function renderSpread(spreadIndex) {
+      currentSpread = Math.max(0, Math.min(totalSpreads - 1, spreadIndex));
+      var pair = spreadPages(currentSpread);
+
+      renderFlipSlot(flipLeft, pair.left, "Front Cover Outside");
+      renderFlipSlot(flipRight, pair.right, "Back Cover Outside");
+
+      if (flipIndicator) {
+        var label = "Spread " + (currentSpread + 1) + " of " + totalSpreads + " · ";
+        if (pair.left === null) {
+          label += "Page 1 (Title / Cover)";
+        } else if (pair.right === null) {
+          label += "Page " + pair.left + " (Back Matter)";
+        } else {
+          label += "Pages " + pair.left + "\u2013" + pair.right;
+        }
+        flipIndicator.textContent = label;
+      }
+
+      if (flipJump) {
+        var jumpTarget = pair.right !== null && pair.left === null ? pair.right : pair.left;
+        if (jumpTarget) {
+          flipJump.value = String(jumpTarget);
+        }
+      }
+
+      if (flipPrev) flipPrev.disabled = currentSpread === 0;
+      if (flipNext) flipNext.disabled = currentSpread >= totalSpreads - 1;
+    }
+
+    function openFlipbook() {
+      if (!flipModal) return;
+      flipModal.classList.add("is-open");
+      flipModal.setAttribute("aria-hidden", "false");
+      document.body.style.overflow = "hidden";
+      renderSpread(currentSpread);
+    }
+
+    function closeFlipbook() {
+      if (!flipModal) return;
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(function () {});
+      }
+      if (flipDialog) {
+        flipDialog.classList.remove("is-fullscreen");
+      }
+      flipModal.classList.remove("is-open");
+      flipModal.setAttribute("aria-hidden", "true");
+      document.body.style.overflow = "";
+    }
+
+    studio.querySelectorAll("[data-bs-flipbook-open]").forEach(function (btn) {
+      btn.addEventListener("click", openFlipbook);
+    });
+
+    if (flipModal) {
+      flipModal.querySelectorAll("[data-bs-flipbook-close]").forEach(function (btn) {
+        btn.addEventListener("click", closeFlipbook);
+      });
+
+      if (flipPrev) {
+        flipPrev.addEventListener("click", function () {
+          renderSpread(currentSpread - 1);
+        });
+      }
+
+      if (flipNext) {
+        flipNext.addEventListener("click", function () {
+          renderSpread(currentSpread + 1);
+        });
+      }
+
+      if (flipJump) {
+        flipJump.addEventListener("change", function () {
+          var pNum = parseInt(flipJump.value || "1", 10);
+          var targetSpread = pNum <= 1 ? 0 : Math.floor(pNum / 2);
+          renderSpread(targetSpread);
+        });
+      }
+
+      if (flipFullscreen && flipDialog) {
+        flipFullscreen.addEventListener("click", function () {
+          if (document.fullscreenElement) {
+            document.exitFullscreen().catch(function () {
+              flipDialog.classList.remove("is-fullscreen");
+            });
+            return;
+          }
+          if (flipDialog.requestFullscreen) {
+            flipDialog.requestFullscreen().catch(function () {
+              flipDialog.classList.toggle("is-fullscreen");
+            });
+          } else {
+            flipDialog.classList.toggle("is-fullscreen");
+          }
+        });
+      }
+
+      // Quick + Upload Image inside Flipbook
+      flipModal.addEventListener("click", function (e) {
+        var trigger = e.target.closest("[data-bs-flipbook-upload-page]");
+        if (!trigger) return;
+        var pNum = parseInt(trigger.getAttribute("data-bs-flipbook-upload-page") || "0", 10);
+        if (!pNum) return;
+
+        var picker = document.createElement("input");
+        picker.type = "file";
+        picker.accept = "image/png,image/jpeg,image/webp";
+        picker.addEventListener("change", function () {
+          if (!picker.files || !picker.files.length) return;
+          trigger.disabled = true;
+          trigger.textContent = "Uploading...";
+          uploadSinglePageFile(pNum, picker.files[0], null, function () {
+            renderSpread(currentSpread);
+          }).catch(function () {
+            trigger.disabled = false;
+            trigger.textContent = "+ Upload Image";
+          });
+        });
+        picker.click();
+      });
+
+      document.addEventListener("keydown", function (e) {
+        if (!flipModal.classList.contains("is-open")) {
+          return;
+        }
+        var tag = document.activeElement ? document.activeElement.tagName : "";
+        if (e.key === "Escape") {
+          closeFlipbook();
+        } else if (e.key === "ArrowLeft" && tag !== "SELECT" && tag !== "INPUT" && tag !== "TEXTAREA") {
+          e.preventDefault();
+          renderSpread(currentSpread - 1);
+        } else if (e.key === "ArrowRight" && tag !== "SELECT" && tag !== "INPUT" && tag !== "TEXTAREA") {
+          e.preventDefault();
+          renderSpread(currentSpread + 1);
+        }
+      });
+    }
+  }
+
+  function initBookStudioPricing() {
+    var calc = document.querySelector("[data-bs-pricing-calc]");
+    if (!calc) {
+      return;
+    }
+
+    var colorCost = parseFloat(calc.getAttribute("data-bs-color-cost") || "4.00") || 4.0;
+    var bwCost = parseFloat(calc.getAttribute("data-bs-bw-cost") || "2.15") || 2.15;
+
+    var priceInput = calc.querySelector("[data-bs-calc-price]");
+    var shippingInput = calc.querySelector("[data-bs-calc-shipping]");
+    var colorInput = calc.querySelector("[data-bs-calc-color]");
+    var bwInput = calc.querySelector("[data-bs-calc-bw]");
+    var feePctInput = calc.querySelector("[data-bs-calc-fee-pct]");
+    var feeFixedInput = calc.querySelector("[data-bs-calc-fee-fixed]");
+
+    var outRevenue = calc.querySelector("[data-bs-out-revenue]");
+    var outPrint = calc.querySelector("[data-bs-out-print]");
+    var outFees = calc.querySelector("[data-bs-out-fees]");
+    var outShipping = calc.querySelector("[data-bs-out-shipping]");
+    var outProfit = calc.querySelector("[data-bs-out-profit]");
+    var outMargin = calc.querySelector("[data-bs-out-margin]");
+
+    function numVal(input) {
+      var v = input ? parseFloat(input.value) : 0;
+      return isNaN(v) ? 0 : Math.max(0, v);
+    }
+
+    function recalc() {
+      var price = numVal(priceInput);
+      var shipping = numVal(shippingInput);
+      var colorQty = Math.round(numVal(colorInput));
+      var bwQty = Math.round(numVal(bwInput));
+      var feePct = numVal(feePctInput);
+      var feeFixed = numVal(feeFixedInput);
+
+      var printCost = colorQty * colorCost + bwQty * bwCost;
+      var fees = price > 0 ? price * (feePct / 100) + feeFixed : 0;
+      var profit = price - printCost - fees - shipping;
+      var margin = price > 0 ? (profit / price) * 100 : 0;
+
+      if (outRevenue) outRevenue.textContent = "$" + price.toFixed(2);
+      if (outPrint) outPrint.textContent = "$" + printCost.toFixed(2);
+      if (outFees) outFees.textContent = "$" + fees.toFixed(2);
+      if (outShipping) outShipping.textContent = "$" + shipping.toFixed(2);
+      if (outProfit) {
+        outProfit.textContent = (profit < 0 ? "-$" : "$") + Math.abs(profit).toFixed(2);
+        outProfit.classList.toggle("admin-stat__value--positive", profit >= 0);
+        outProfit.classList.toggle("admin-stat__value--negative", profit < 0);
+      }
+      if (outMargin) outMargin.textContent = margin.toFixed(1) + "%";
+    }
+
+    [priceInput, shippingInput, colorInput, bwInput, feePctInput, feeFixedInput].forEach(function (input) {
+      if (input) {
+        input.addEventListener("input", recalc);
+      }
+    });
+
+    document.querySelectorAll("[data-bs-calc-preset]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        if (priceInput) priceInput.value = btn.getAttribute("data-bs-preset-price") || "14.99";
+        if (colorInput) colorInput.value = btn.getAttribute("data-bs-preset-color") || "1";
+        if (bwInput) bwInput.value = btn.getAttribute("data-bs-preset-bw") || "0";
+
+        document.querySelectorAll(".bs-calc-presets [data-bs-calc-preset]").forEach(function (p) {
+          p.classList.toggle("is-active", p === btn);
+        });
+
+        recalc();
+      });
+    });
+
+    recalc();
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     initThemeToggle();
     initSidebarToggle();
@@ -894,5 +2010,6 @@
     initSharePrint();
     initInfoTips();
     initPendingAcceptanceToggle();
+    initBookStudio();
   });
 })();

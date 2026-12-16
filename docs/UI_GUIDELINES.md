@@ -112,3 +112,30 @@ Behavior (calculator-style): typing `9492` shows `$94.92`. On submit the value i
 4. Reuse the classes above — do not invent new button/input/card styles.
 5. Add a sidebar link in `resources/views/admin/partials/sidebar.blade.php`.
 6. Cache-bust new CSS/JS with `asset_v('css/your-file.css')` (see `app/helpers.php`).
+
+## Book Studio tokens & components
+
+Book Studio adds storybook preview tokens in both `:root` (light) and `[data-theme="dark"]` inside [`public/css/admin.css`](../public/css/admin.css):
+
+| Token | Light / Dark Value | Use |
+|---|---|---|
+| `--bs-paper-bg` | `#fffdf6` / `#fffdf6` | Physical cream paper surface for book page fallbacks and flipbook pages |
+| `--bs-paper-text` | `#1e293b` / `#1e293b` | Dark ink text rendered over cream storybook paper |
+| `--bs-paper-muted` | `#64748b` / `#64748b` | Subtle paper headers, page numbers, and captions inside paper previews |
+| `--bs-paper-border` | `#e5dec9` / `#d6ceb6` | Cream paper border inside page cards and flipbook spreads |
+| `--bs-stage-bg` | `#e2e8f0` / `#0b1120` | Flipbook emulator reading stage backdrop |
+| `--bs-spine-shadow` | `rgba(15, 23, 42, 0.22)` / `rgba(0, 0, 0, 0.45)` | Center gutter spine gradient between left/right pages in two-page spreads |
+
+### Book Studio component classes
+
+| Class | Purpose |
+|---|---|
+| `.bs-catalog-grid`, `.bs-book-card`, `.bs-code-badge`, `.bs-series-tag`, `.bs-status-badge--*` | Responsive 12-book catalog grid (1 col mobile, 2 cols ≥768px, 3 cols ≥1024px) |
+| `.bs-filter-pills`, `.bs-pill`, `.bs-pill.is-active` | Series & page section filter pills (44px touch target) |
+| `.bs-progress`, `.bs-progress__track`, `.bs-progress__fill`, `.is-complete` | Page upload / print-ready progress bar |
+| `.bs-studio-header`, `.bs-studio-actions`, `.bs-book-jumper`, `.bs-status-form` | Studio header bar with book switcher, status form, and primary action buttons |
+| `.bs-page-card`, `.bs-page-card__media`, `.bs-page-card__editor`, `.bs-page-preview` | 1:1 square page preview + inline metadata/text/prompt editor per page (1–32) |
+| `.bs-dpi-badge--ok`, `--warn`, `--empty` | 300 DPI print-ready / low-res / missing artwork status indicator |
+| `.bs-dropzone`, `.bs-batch-preview`, `.bs-batch-item` | Batch drag-and-drop uploader with live filename-to-page match preview |
+| `.bs-flipbook-modal`, `.bs-flipbook__dialog`, `.bs-flipbook__stage`, `.bs-flipbook__spread`, `.bs-flipbook__spine` | Interactive 17-spread 1:1 square flipbook emulator (Page 1 right, 2–31 spreads, Page 32 left) |
+| `.bs-pricing-grid`, `.bs-calc-layout`, `.bs-calc-results` | Lulu Direct technical spec tables and live margin calculator |

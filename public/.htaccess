@@ -40,3 +40,21 @@ DirectoryIndex index.php
     # max-age=31536000 = 1 year, includeSubDomains protects all subdomains.
     Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
 </IfModule>
+
+<IfModule mod_php.c>
+    php_value upload_max_filesize 32M
+    php_value post_max_size 420M
+    php_value max_file_uploads 40
+    php_value memory_limit 512M
+    php_value max_execution_time 300
+    php_value max_input_time 300
+</IfModule>
+
+<IfModule mod_php8.c>
+    php_value upload_max_filesize 32M
+    php_value post_max_size 420M
+    php_value max_file_uploads 40
+    php_value memory_limit 512M
+    php_value max_execution_time 300
+    php_value max_input_time 300
+</IfModule>

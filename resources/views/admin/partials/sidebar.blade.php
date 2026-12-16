@@ -31,10 +31,11 @@
             </a>
         </li>
         <li>
-            <span class="admin-sidebar__link" style="opacity: .5; cursor: default;">
-                <span class="admin-sidebar__icon" aria-hidden="true">&#9642;</span>
-                App 2 <span style="margin-left:auto; font-size: 11px;">Soon</span>
-            </span>
+            <a href="{{ route('admin.book-studio.index') }}"
+               class="admin-sidebar__link {{ request()->routeIs('admin.book-studio.*') ? 'is-active' : '' }}">
+                <span class="admin-sidebar__icon" aria-hidden="true">&#128214;</span>
+                Book Studio
+            </a>
         </li>
     </ul>
 </aside>
