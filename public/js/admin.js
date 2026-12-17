@@ -1972,6 +1972,20 @@
       wrap.appendChild(tag);
 
       if (pageObj.image_url) {
+        var overlay = document.createElement("div");
+        overlay.className = "bs-flipbook__page-overlay";
+        overlay.appendChild(tag);
+
+        var replaceBtn = document.createElement("button");
+        replaceBtn.type = "button";
+        replaceBtn.className = "bs-flipbook__replace-btn";
+        replaceBtn.textContent = "Replace Image";
+        replaceBtn.title = "Replace image for Page " + pageObj.page_number;
+        replaceBtn.setAttribute("data-bs-flipbook-upload-page", String(pageObj.page_number));
+        overlay.appendChild(replaceBtn);
+
+        wrap.appendChild(overlay);
+
         var img = document.createElement("img");
         img.src = pageObj.image_url;
         img.alt = "Page " + pageObj.page_number;
@@ -2123,13 +2137,14 @@
         picker.accept = "image/png,image/jpeg,image/webp";
         picker.addEventListener("change", function () {
           if (!picker.files || !picker.files.length) return;
+          var origLabel = trigger.textContent;
           trigger.disabled = true;
           trigger.textContent = "Uploading...";
           uploadSinglePageFile(pNum, picker.files[0], null, function () {
             renderSpread(currentSpread);
           }).catch(function () {
             trigger.disabled = false;
-            trigger.textContent = "+ Upload Image";
+            trigger.textContent = origLabel;
           });
         });
         picker.click();
