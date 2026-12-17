@@ -62,7 +62,7 @@
                         {{ $book->interiorLabel() }} &middot; ${{ number_format((float) $book->print_cost_usd, 2) }}
                     </span>
                     <span class="bs-spec-chip">
-                        {{ $book->trim_size }}" trim / {{ $book->bleed_size }}" bleed
+                        {{ $book->trim_size }}" trim / {{ $book->bleed_size }}" bleed &middot; {{ $totalPages }}p
                     </span>
                 </div>
 
@@ -102,6 +102,12 @@
                 </p>
             </div>
 
+            @if ($totalPages !== 32)
+                <div class="bs-lulu-warning" role="status" data-bs-lulu-page-warning>
+                    &#9888; <strong>Lulu Direct Spec Notice:</strong> This book currently has <strong>{{ $totalPages }}</strong> pages. Standard Lulu interior print spec expects <strong>32 pages</strong> before final print export.
+                </div>
+            @endif
+
             <div class="bs-progress bs-progress--studio">
                 <div class="bs-progress__header">
                     <span>
@@ -140,14 +146,14 @@
                     <form method="POST" action="{{ route('admin.book-studio.initialize-pages', $book->code) }}" class="bs-init-slots-form">
                         @csrf
                         <button type="submit" class="admin-btn admin-btn--ghost">
-                            Initialize 32 Empty Slots
+                            Initialize {{ $totalPages }} Empty Slots
                         </button>
                     </form>
                 @endif
             </div>
         </section>
 
-        {{-- 32 Page Cards Filter Bar --}}
+        {{-- Page Cards Filter Bar & View Mode Toggle --}}
         <div class="bs-pages-toolbar">
             <div class="bs-filter-pills" role="group" aria-label="Filter pages" data-bs-page-filters>
                 <button type="button" class="bs-pill is-active" data-bs-filter="all">All {{ $totalPages }}</button>
@@ -157,22 +163,41 @@
                 <button type="button" class="bs-pill" data-bs-filter="missing">Missing Image</button>
                 <button type="button" class="bs-pill" data-bs-filter="low_res">Low Res</button>
             </div>
-            <div class="bs-pages-toolbar__count" data-bs-filter-count>
-                Showing {{ $totalPages }} of {{ $totalPages }} pages
+            <div class="bs-pages-toolbar__meta">
+                <div class="bs-view-toggle" role="group" aria-label="Page layout view" data-bs-view-toggle>
+                    <button type="button" class="bs-pill is-active" data-bs-view-mode="list" aria-pressed="true">List View</button>
+                    <button type="button" class="bs-pill" data-bs-view-mode="spread" aria-pressed="false">Spread View</button>
+                </div>
+                <div class="bs-pages-toolbar__count" data-bs-filter-count>
+                    Showing {{ $totalPages }} of {{ $totalPages }} pages
+                </div>
             </div>
         </div>
 
-        {{-- 32 Page Cards --}}
-        <div class="bs-pages-list">
+        {{-- Page Cards --}}
+        <div class="bs-pages-list" data-bs-pages-list>
+            <div class="bs-insert-divider bs-insert-divider--boundary" data-bs-insert-divider="1">
+                <form method="POST" action="{{ route('admin.book-studio.pages.insert', $book->code) }}" class="bs-insert-divider__form">
+                    @csrf
+                    <input type="hidden" name="position" value="1">
+                    <button type="submit" class="bs-insert-divider__btn">
+                        + Inserir p&aacute;gina aqui (P&aacute;g. 1)
+                    </button>
+                </form>
+            </div>
+
             @for ($pageNumber = 1; $pageNumber <= $totalPages; $pageNumber++)
                 @php
                     $page = $pagesByNumber[$pageNumber];
                     $hasImage = $page->hasImage();
                     $isPrintReady = $page->isPrintReady();
+                    $nextInsertPos = $pageNumber + 1;
+                    $isSpreadBoundary = ($nextInsertPos % 2 === 0) || ($nextInsertPos > $totalPages);
                 @endphp
                 <article class="admin-card bs-page-card"
                          id="bs-page-{{ $pageNumber }}"
                          data-bs-page-card="{{ $pageNumber }}"
+                         data-bs-parity="{{ $pageNumber % 2 === 0 ? 'even' : 'odd' }}"
                          data-bs-section="{{ $page->section_type }}"
                          data-bs-has-image="{{ $hasImage ? '1' : '0' }}"
                          data-bs-print-ready="{{ $isPrintReady ? '1' : '0' }}">
@@ -261,13 +286,56 @@
                                 <h3 class="bs-page-card__title" data-bs-card-title>{{ $page->page_title }}</h3>
                                 <span class="admin-badge bs-section-badge" data-bs-section-badge>{{ $page->sectionLabel() }}</span>
                             </div>
-                            <button type="button"
-                                    class="admin-btn admin-btn--sm bs-copy-prompt-btn"
-                                    data-bs-copy-prompt
-                                    data-bs-page-number="{{ $pageNumber }}">
-                                <span aria-hidden="true">&#128203;</span>
-                                Copy Full Image Prompt
-                            </button>
+                            <div class="bs-page-card__actions">
+                                <form method="POST"
+                                      action="{{ route('admin.book-studio.pages.move', ['book' => $book->code, 'pageNumber' => $pageNumber]) }}"
+                                      class="bs-inline-action-form">
+                                    @csrf
+                                    <input type="hidden" name="direction" value="up">
+                                    <button type="submit"
+                                            class="admin-btn admin-btn--sm bs-icon-btn"
+                                            title="Move Page {{ $pageNumber }} Up"
+                                            aria-label="Move Page {{ $pageNumber }} Up"
+                                            @disabled($pageNumber === 1)>
+                                        &uarr;
+                                    </button>
+                                </form>
+
+                                <form method="POST"
+                                      action="{{ route('admin.book-studio.pages.move', ['book' => $book->code, 'pageNumber' => $pageNumber]) }}"
+                                      class="bs-inline-action-form">
+                                    @csrf
+                                    <input type="hidden" name="direction" value="down">
+                                    <button type="submit"
+                                            class="admin-btn admin-btn--sm bs-icon-btn"
+                                            title="Move Page {{ $pageNumber }} Down"
+                                            aria-label="Move Page {{ $pageNumber }} Down"
+                                            @disabled($pageNumber === $totalPages)>
+                                        &darr;
+                                    </button>
+                                </form>
+
+                                <form method="POST"
+                                      action="{{ route('admin.book-studio.pages.destroy', ['book' => $book->code, 'pageNumber' => $pageNumber]) }}"
+                                      class="bs-inline-action-form"
+                                      data-confirm="Excluir a P&aacute;gina {{ $pageNumber }}? As p&aacute;ginas seguintes ser&atilde;o renumeradas automaticamente.">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit"
+                                            class="admin-btn admin-btn--danger admin-btn--sm"
+                                            @disabled($totalPages <= 1)>
+                                        Delete Page
+                                    </button>
+                                </form>
+
+                                <button type="button"
+                                        class="admin-btn admin-btn--sm bs-copy-prompt-btn"
+                                        data-bs-copy-prompt
+                                        data-bs-page-number="{{ $pageNumber }}">
+                                    <span aria-hidden="true">&#128203;</span>
+                                    Copy Full Image Prompt
+                                </button>
+                            </div>
                         </div>
 
                         <form method="POST"
@@ -339,8 +407,30 @@
                                 <span class="bs-save-status" data-bs-save-status role="status"></span>
                             </div>
                         </form>
+
+                        @if ($pageNumber % 2 === 0 && $pageNumber < $totalPages)
+                            <form method="POST"
+                                  action="{{ route('admin.book-studio.pages.insert', $book->code) }}"
+                                  class="bs-spread-mid-insert">
+                                @csrf
+                                <input type="hidden" name="position" value="{{ $nextInsertPos }}">
+                                <button type="submit" class="bs-insert-divider__btn">
+                                    + Inserir p&aacute;gina entre {{ $pageNumber }} e {{ $nextInsertPos }}
+                                </button>
+                            </form>
+                        @endif
                     </div>
                 </article>
+
+                <div class="bs-insert-divider {{ $isSpreadBoundary ? 'bs-insert-divider--boundary' : 'bs-insert-divider--mid' }}" data-bs-insert-divider="{{ $nextInsertPos }}">
+                    <form method="POST" action="{{ route('admin.book-studio.pages.insert', $book->code) }}" class="bs-insert-divider__form">
+                        @csrf
+                        <input type="hidden" name="position" value="{{ $nextInsertPos }}">
+                        <button type="submit" class="bs-insert-divider__btn">
+                            + Inserir p&aacute;gina aqui (P&aacute;g. {{ $nextInsertPos }})
+                        </button>
+                    </form>
+                </div>
             @endfor
         </div>
 
@@ -362,8 +452,11 @@
                     </div>
 
                     <div class="bs-flipbook__toolbar-controls">
+                        @php
+                            $initialTotalSpreads = $totalPages <= 1 ? 1 : 1 + (int) ceil(($totalPages - 1) / 2);
+                        @endphp
                         <span class="bs-flipbook__indicator" data-bs-flipbook-indicator>
-                            Spread 1 of 17 &middot; Page 1 (Title / Cover)
+                            Spread 1 of {{ $initialTotalSpreads }} &middot; Page 1 (Title / Cover)
                         </span>
 
                         <label for="bs-flipbook-jump" class="sr-only">Jump to page</label>

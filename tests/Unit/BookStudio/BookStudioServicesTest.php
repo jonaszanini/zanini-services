@@ -25,8 +25,20 @@ class BookStudioServicesTest extends IntegrationTestCase
         $this->assertNull($service->extractPageNumberFromFilename('cover.png'));
         $this->assertNull($service->extractPageNumberFromFilename('00.png'));
         $this->assertNull($service->extractPageNumberFromFilename('33.png'));
+        $this->assertSame(33, $service->extractPageNumberFromFilename('33.png', 33));
         $this->assertNull($service->extractPageNumberFromFilename('page-99.jpg'));
         $this->assertNull($service->extractPageNumberFromFilename(''));
+    }
+
+    public function test_renumber_page_title_updates_page_prefix_and_preserves_custom_titles(): void
+    {
+        $this->assertSame('Page 7', BsBookPage::renumberPageTitle('Page 6', 7));
+        $this->assertSame('Page 7 — Carta aos Pais', BsBookPage::renumberPageTitle('Page 6 — Carta aos Pais', 7));
+        $this->assertSame('Page 12: Cena do Barco', BsBookPage::renumberPageTitle('Page 11: Cena do Barco', 12));
+        $this->assertSame('Page 5 - Dedication', BsBookPage::renumberPageTitle('Page 4 - Dedication', 5));
+        $this->assertSame('page 9 — lower', BsBookPage::renumberPageTitle('page 8 — lower', 9));
+        $this->assertSame('Dedication', BsBookPage::renumberPageTitle('Dedication', 7));
+        $this->assertSame('Pageant of Stars', BsBookPage::renumberPageTitle('Pageant of Stars', 3));
     }
 
     public function test_formatted_copy_prompt_matches_exact_template_for_front_matter_and_story_pages(): void
@@ -66,6 +78,25 @@ class BookStudioServicesTest extends IntegrationTestCase
             . "Cozy bedroom storm scene --ar 1:1";
 
         $this->assertSame($expectedPage7, $page7->formattedCopyPrompt());
+
+        // Explicit show_page_number overrides page_number >= 7 heuristic
+        $page8NoNum = new BsBookPage([
+            'page_number' => 8,
+            'page_title' => 'Page 8 — Custom',
+            'page_text' => 'Text',
+            'illustration_prompt' => 'Prompt',
+            'show_page_number' => false,
+        ]);
+        $this->assertStringContainsString('Do NOT display any page number on this front-matter page.', $page8NoNum->formattedCopyPrompt());
+
+        $page3WithNum = new BsBookPage([
+            'page_number' => 3,
+            'page_title' => 'Page 3 — Custom',
+            'page_text' => 'Text',
+            'illustration_prompt' => 'Prompt',
+            'show_page_number' => true,
+        ]);
+        $this->assertStringContainsString('Include small, discreet centered page number "3" at the bottom margin in Roboto Medium font.', $page3WithNum->formattedCopyPrompt());
     }
 
     public function test_lulu_pdf_export_service_generates_valid_32_page_pdf_with_fallback_and_gd_images(): void

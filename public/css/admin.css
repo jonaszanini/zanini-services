@@ -2109,6 +2109,17 @@ button.admin-fab {
   margin: 0;
 }
 
+.bs-lulu-warning {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: var(--admin-radius-sm);
+  background: var(--admin-warning-soft);
+  color: var(--admin-warning-text);
+  border: 1px solid var(--admin-warning);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
 .bs-studio-actions {
   display: flex;
   flex-direction: column;
@@ -2146,6 +2157,20 @@ button.admin-fab {
   margin-bottom: 0;
 }
 
+.bs-pages-toolbar__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.bs-view-toggle {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 .bs-pages-toolbar__count {
   font-size: 13px;
   font-weight: 600;
@@ -2163,7 +2188,100 @@ button.admin-fab {
 .bs-pages-list {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
+}
+
+.bs-insert-divider {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 0;
+}
+
+.bs-insert-divider::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  border-top: 1px dashed var(--admin-border);
+  z-index: 0;
+}
+
+.bs-insert-divider[hidden] {
+  display: none;
+}
+
+.bs-insert-divider__form {
+  position: relative;
+  z-index: 1;
+}
+
+.bs-insert-divider__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  border: 1px dashed var(--admin-border);
+  background: var(--admin-surface);
+  color: var(--admin-muted);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.bs-insert-divider__btn:hover,
+.bs-insert-divider__btn:focus-visible {
+  outline: none;
+  border-color: var(--admin-primary);
+  background: var(--admin-primary-soft);
+  color: var(--admin-primary);
+}
+
+.bs-spread-mid-insert {
+  display: none;
+  margin-top: 12px;
+}
+
+@media (min-width: 1200px) {
+  .bs-pages-list.is-spread-view:not(.is-filtered) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 18px;
+    align-items: start;
+  }
+
+  .bs-pages-list.is-spread-view:not(.is-filtered) .bs-page-card[data-bs-parity="even"] {
+    grid-column: 1;
+  }
+
+  .bs-pages-list.is-spread-view:not(.is-filtered) .bs-page-card[data-bs-parity="odd"] {
+    grid-column: 2;
+  }
+
+  .bs-pages-list.is-spread-view:not(.is-filtered) .bs-insert-divider--boundary {
+    grid-column: 1 / -1;
+  }
+
+  .bs-pages-list.is-spread-view:not(.is-filtered) .bs-insert-divider--mid {
+    display: none;
+  }
+
+  .bs-pages-list.is-spread-view:not(.is-filtered) .bs-spread-mid-insert {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .bs-pages-list.is-spread-view .bs-page-card {
+    grid-template-columns: 185px minmax(0, 1fr);
+    gap: 14px;
+    padding: 14px;
+  }
 }
 
 .bs-page-card {
@@ -2345,6 +2463,23 @@ button.admin-fab {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+.bs-page-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.bs-inline-action-form {
+  display: inline-flex;
+  margin: 0;
+}
+
+.bs-icon-btn {
+  min-width: 44px;
+  padding: 0 10px;
 }
 
 .bs-page-num-pill {

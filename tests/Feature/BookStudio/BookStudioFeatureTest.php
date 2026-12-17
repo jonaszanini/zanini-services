@@ -20,6 +20,9 @@ class BookStudioFeatureTest extends IntegrationTestCase
         $this->get(route('admin.book-studio.pricing'))->assertRedirect(route('login'));
         $this->get(route('admin.book-studio.export-pdf', 'L01'))->assertRedirect(route('login'));
         $this->put(route('admin.book-studio.pages.update', ['book' => 'L01', 'pageNumber' => 8]), [])->assertRedirect(route('login'));
+        $this->post(route('admin.book-studio.pages.insert', 'L01'), ['position' => 1])->assertRedirect(route('login'));
+        $this->post(route('admin.book-studio.pages.move', ['book' => 'L01', 'pageNumber' => 1]), ['direction' => 'down'])->assertRedirect(route('login'));
+        $this->delete(route('admin.book-studio.pages.destroy', ['book' => 'L01', 'pageNumber' => 1]))->assertRedirect(route('login'));
         $this->post(route('admin.book-studio.import-json', 'L01'), [])->assertRedirect(route('login'));
         $this->post(route('admin.book-studio.batch-upload', 'L01'), [])->assertRedirect(route('login'));
     }
@@ -86,6 +89,8 @@ class BookStudioFeatureTest extends IntegrationTestCase
         $this->assertStringContainsString('id="bs-flipbook-modal"', $html);
         $this->assertStringContainsString('id="bs-json-import-modal"', $html);
         $this->assertStringContainsString('id="bs-batch-upload-modal"', $html);
+        $this->assertStringContainsString('data-bs-view-mode="spread"', $html);
+        $this->assertStringContainsString('data-bs-insert-divider="1"', $html);
 
         // Ensure flipbook & JSON modal data attributes are single-escaped valid JSON (not &amp;quot;)
         $this->assertMatchesRegularExpression('/data-bs-flipbook-pages="([^"]+)"/', $html);
@@ -343,6 +348,202 @@ class BookStudioFeatureTest extends IntegrationTestCase
             ->assertSee('$39.99')
             ->assertSee('$59.99')
             ->assertSee('$109.99');
+    }
+
+    public function test_insert_blank_page_shifts_subsequent_pages_renumbers_titles_and_preserves_uploaded_images(): void
+    {
+        Storage::fake('public');
+
+        $book = BsBook::query()->where('code', 'L01')->firstOrFail();
+
+        $this->actingAsAdmin()->post(
+            route('admin.book-studio.pages.upload-image', ['book' => 'L01', 'pageNumber' => 6]),
+            ['image' => $this->makeGdUploadedImage('06.png', 2625, 2625, 'png')]
+        )->assertRedirect();
+
+        $this->actingAsAdmin()->post(
+            route('admin.book-studio.pages.upload-image', ['book' => 'L01', 'pageNumber' => 7]),
+            ['image' => $this->makeGdUploadedImage('07.png', 2600, 2600, 'png')]
+        )->assertRedirect();
+
+        $page6Before = BsBookPage::query()->where('book_id', $book->id)->where('page_number', 6)->firstOrFail();
+        $page6Before->page_title = 'Page 6 — Carta aos Pais';
+        $page6Before->save();
+
+        $page7Before = BsBookPage::query()->where('book_id', $book->id)->where('page_number', 7)->firstOrFail();
+        $page7Before->page_title = 'Custom Storm Scene';
+        $page7Before->save();
+
+        $this->actingAsAdmin()
+            ->post(route('admin.book-studio.pages.insert', 'L01'), ['position' => 6])
+            ->assertRedirect(route('admin.book-studio.show', 'L01'))
+            ->assertSessionHas('flash_success');
+
+        $book->refresh();
+        $this->assertSame(33, $book->total_pages);
+
+        $newBlankPage6 = BsBookPage::query()->where('book_id', $book->id)->where('page_number', 6)->firstOrFail();
+        $this->assertNull($newBlankPage6->image_url);
+        $this->assertSame('Page 6', $newBlankPage6->page_title);
+        $this->assertSame('', $newBlankPage6->page_text);
+        $this->assertFalse($newBlankPage6->show_page_number);
+
+        $shiftedPage7 = BsBookPage::query()->where('book_id', $book->id)->where('page_number', 7)->firstOrFail();
+        $this->assertSame('Page 7 — Carta aos Pais', $shiftedPage7->page_title);
+        $this->assertSame($page6Before->image_url, $shiftedPage7->image_url);
+        $this->assertSame($page6Before->image_width, $shiftedPage7->image_width);
+        $this->assertSame($page6Before->image_height, $shiftedPage7->image_height);
+        $this->assertSame($page6Before->file_size_mb, $shiftedPage7->file_size_mb);
+
+        $shiftedPage8 = BsBookPage::query()->where('book_id', $book->id)->where('page_number', 8)->firstOrFail();
+        $this->assertSame('Custom Storm Scene', $shiftedPage8->page_title);
+        $this->assertSame($page7Before->image_url, $shiftedPage8->image_url);
+
+        $this->actingAsAdmin()->get((string) $shiftedPage7->image_url)->assertOk();
+        $this->actingAsAdmin()->get((string) $shiftedPage8->image_url)->assertOk();
+
+        $this->actingAsAdmin()
+            ->get(route('admin.book-studio.show', 'L01'))
+            ->assertOk()
+            ->assertSee('data-bs-lulu-page-warning', false)
+            ->assertSee('data-bs-page-card="33"', false);
+    }
+
+    public function test_move_page_up_and_down_swaps_content_images_and_renumbers_titles_safely(): void
+    {
+        Storage::fake('public');
+
+        $book = BsBook::query()->where('code', 'L01')->firstOrFail();
+
+        $this->actingAsAdmin()->post(
+            route('admin.book-studio.pages.upload-image', ['book' => 'L01', 'pageNumber' => 6]),
+            ['image' => $this->makeGdUploadedImage('06.png', 600, 600, 'png')]
+        )->assertRedirect();
+
+        $this->actingAsAdmin()->post(
+            route('admin.book-studio.pages.upload-image', ['book' => 'L01', 'pageNumber' => 7]),
+            ['image' => $this->makeGdUploadedImage('07.png', 700, 700, 'png')]
+        )->assertRedirect();
+
+        $orig6 = BsBookPage::query()->where('book_id', $book->id)->where('page_number', 6)->firstOrFail();
+        $orig7 = BsBookPage::query()->where('book_id', $book->id)->where('page_number', 7)->firstOrFail();
+
+        // Move Page 6 down -> swaps 6 and 7
+        $this->actingAsAdmin()
+            ->post(route('admin.book-studio.pages.move', ['book' => 'L01', 'pageNumber' => 6]), ['direction' => 'down'])
+            ->assertRedirect(route('admin.book-studio.show', 'L01'))
+            ->assertSessionHas('flash_success');
+
+        $now6 = BsBookPage::query()->where('book_id', $book->id)->where('page_number', 6)->firstOrFail();
+        $now7 = BsBookPage::query()->where('book_id', $book->id)->where('page_number', 7)->firstOrFail();
+
+        $this->assertSame($orig7->image_url, $now6->image_url);
+        $this->assertSame(700, $now6->image_width);
+        $this->assertSame($orig7->page_text, $now6->page_text);
+        $this->assertSame($orig7->illustration_prompt, $now6->illustration_prompt);
+        $this->assertSame($orig7->show_page_number, $now6->show_page_number);
+        $this->assertSame(BsBookPage::renumberPageTitle($orig7->page_title, 6), $now6->page_title);
+
+        $this->assertSame($orig6->image_url, $now7->image_url);
+        $this->assertSame(600, $now7->image_width);
+        $this->assertSame($orig6->page_text, $now7->page_text);
+        $this->assertSame($orig6->illustration_prompt, $now7->illustration_prompt);
+        $this->assertSame($orig6->show_page_number, $now7->show_page_number);
+        $this->assertSame(BsBookPage::renumberPageTitle($orig6->page_title, 7), $now7->page_title);
+
+        // Move Page 7 back up via JSON
+        $this->actingAsAdmin()
+            ->postJson(route('admin.book-studio.pages.move', ['book' => 'L01', 'pageNumber' => 7]), ['direction' => 'up'])
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('from_page', 7)
+            ->assertJsonPath('to_page', 6);
+
+        $restored6 = BsBookPage::query()->where('book_id', $book->id)->where('page_number', 6)->firstOrFail();
+        $this->assertSame($orig6->image_url, $restored6->image_url);
+
+        // Boundary check: moving Page 1 up fails validation
+        $this->actingAsAdmin()
+            ->post(route('admin.book-studio.pages.move', ['book' => 'L01', 'pageNumber' => 1]), ['direction' => 'up'])
+            ->assertSessionHasErrors('direction');
+    }
+
+    public function test_destroy_page_deletes_disk_file_shifts_following_pages_back_and_protects_last_page(): void
+    {
+        Storage::fake('public');
+
+        $book = BsBook::query()->where('code', 'L01')->firstOrFail();
+
+        $this->actingAsAdmin()->post(
+            route('admin.book-studio.pages.upload-image', ['book' => 'L01', 'pageNumber' => 7]),
+            ['image' => $this->makeGdUploadedImage('07.png', 200, 200, 'png')]
+        )->assertRedirect();
+
+        $this->actingAsAdmin()->post(
+            route('admin.book-studio.pages.upload-image', ['book' => 'L01', 'pageNumber' => 8]),
+            ['image' => $this->makeGdUploadedImage('08.png', 220, 220, 'png')]
+        )->assertRedirect();
+
+        $page7Before = BsBookPage::query()->where('book_id', $book->id)->where('page_number', 7)->firstOrFail();
+        $page8Before = BsBookPage::query()->where('book_id', $book->id)->where('page_number', 8)->firstOrFail();
+        $file7 = basename((string) parse_url((string) $page7Before->image_url, PHP_URL_PATH));
+        $file8 = basename((string) parse_url((string) $page8Before->image_url, PHP_URL_PATH));
+
+        $this->actingAsAdmin()
+            ->delete(route('admin.book-studio.pages.destroy', ['book' => 'L01', 'pageNumber' => 7]))
+            ->assertRedirect(route('admin.book-studio.show', 'L01'))
+            ->assertSessionHas('flash_success');
+
+        $book->refresh();
+        $this->assertSame(31, $book->total_pages);
+        $this->assertSame(31, BsBookPage::query()->where('book_id', $book->id)->count());
+
+        Storage::disk('public')->assertMissing('book-studio/L01/' . $file7);
+        Storage::disk('public')->assertExists('book-studio/L01/' . $file8);
+
+        $newPage7 = BsBookPage::query()->where('book_id', $book->id)->where('page_number', 7)->firstOrFail();
+        $this->assertSame($page8Before->image_url, $newPage7->image_url);
+        $this->assertSame(220, $newPage7->image_width);
+        $this->assertSame(BsBookPage::renumberPageTitle($page8Before->page_title, 7), $newPage7->page_title);
+        $this->actingAsAdmin()->get((string) $newPage7->image_url)->assertOk();
+
+        // Exported PDF reflects 31 pages and embeds the shifted image on page 7
+        $pdfResponse = $this->actingAsAdmin()->get(route('admin.book-studio.export-pdf', 'L01'));
+        $pdfResponse->assertOk();
+        $pdf = $pdfResponse->getContent();
+        $this->assertStringStartsWith('%PDF-1.4', $pdf);
+        $this->assertSame(31, preg_match_all('/\/Type \/Page\b(?!s)/', $pdf));
+        $this->assertStringContainsString("q\n630 0 0 630 0 0 cm\n/Im7 Do\nQ", $pdf);
+
+        // Protecting the last remaining page of a 1-page book
+        $singlePageBook = BsBook::query()->create([
+            'code' => 'T01',
+            'series' => BsBook::SERIES_HEART_PEACE,
+            'title' => 'Single Page Guard Test',
+            'bible_reference' => 'Mark 4:39',
+            'interior_type' => 'standard_color',
+            'trim_size' => '8.5x8.5',
+            'bleed_size' => '8.75x8.75',
+            'total_pages' => 1,
+            'print_cost_usd' => 4.00,
+            'status' => 'draft',
+        ]);
+
+        BsBookPage::query()->create([
+            'book_id' => $singlePageBook->id,
+            'page_number' => 1,
+            'section_type' => 'front_matter',
+            'page_title' => 'Page 1',
+            'page_text' => '',
+            'illustration_prompt' => '',
+            'show_page_number' => false,
+        ]);
+
+        $this->actingAsAdmin()
+            ->delete(route('admin.book-studio.pages.destroy', ['book' => $singlePageBook->code, 'pageNumber' => 1]))
+            ->assertSessionHasErrors('page_number');
+        $this->assertSame(1, BsBookPage::query()->where('book_id', $singlePageBook->id)->count());
+        $this->assertSame(1, $singlePageBook->fresh()->total_pages);
     }
 
     private function makeGdUploadedImage(string $filename, int $width, int $height, string $format): UploadedFile

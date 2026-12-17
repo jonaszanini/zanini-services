@@ -16,28 +16,28 @@ class BookPageImageService
     public const BASE_DIR = 'book-studio';
 
     /**
-     * Extract a page number (1..32) from common illustration filenames such as
+     * Extract a page number (1..$maxPages) from common illustration filenames such as
      * "01.png", "page-12.jpg", "pg_04_final.webp", or "L01-05.png".
      */
-    public function extractPageNumberFromFilename(string $originalName): ?int
+    public function extractPageNumberFromFilename(string $originalName, int $maxPages = 32): ?int
     {
         $stem = trim(pathinfo($originalName, PATHINFO_FILENAME));
         if ($stem === '') {
             return null;
         }
 
-        if (preg_match('/(?:^|[^a-zA-Z0-9])(?:page|pg|pag|p)[-_\s]*0*(\d{1,2})(?:$|[^0-9])/i', $stem, $matches)) {
-            return $this->normalizePageNumber((int) $matches[1]);
+        if (preg_match('/(?:^|[^a-zA-Z0-9])(?:page|pg|pag|p)[-_\s]*0*(\d{1,3})(?:$|[^0-9])/i', $stem, $matches)) {
+            return $this->normalizePageNumber((int) $matches[1], $maxPages);
         }
 
-        if (preg_match('/^0*(\d{1,2})$/', $stem, $matches)) {
-            return $this->normalizePageNumber((int) $matches[1]);
+        if (preg_match('/^0*(\d{1,3})$/', $stem, $matches)) {
+            return $this->normalizePageNumber((int) $matches[1], $maxPages);
         }
 
         $withoutBookCode = preg_replace('/^[A-Za-z]\d{2}[-_\s]+/', '', $stem);
         if (is_string($withoutBookCode) && $withoutBookCode !== $stem) {
-            if (preg_match('/^0*(\d{1,2})(?:$|[^0-9])/', $withoutBookCode, $matches)) {
-                return $this->normalizePageNumber((int) $matches[1]);
+            if (preg_match('/^0*(\d{1,3})(?:$|[^0-9])/', $withoutBookCode, $matches)) {
+                return $this->normalizePageNumber((int) $matches[1], $maxPages);
             }
         }
 
@@ -49,7 +49,7 @@ class BookPageImageService
      */
     public function storePageImage(BsBook $book, int $pageNumber, UploadedFile $file): BsBookPage
     {
-        $maxPages = max(32, (int) ($book->total_pages ?: 32));
+        $maxPages = max(1, (int) ($book->total_pages ?: 32));
         if ($pageNumber < 1 || $pageNumber > $maxPages) {
             throw ValidationException::withMessages([
                 'page_number' => sprintf('Page number must be between 1 and %d.', $maxPages),
@@ -214,6 +214,18 @@ class BookPageImageService
         return $this->resolveStoredFilePath($resolvedBookCode, $filename);
     }
 
+    public function extractRelativeDiskPathForBook(string $bookCode, ?string $imageUrl): ?string
+    {
+        return $this->extractRelativeDiskPath($bookCode, $imageUrl);
+    }
+
+    public function deleteStoredRelativePath(?string $relativePath): void
+    {
+        if ($relativePath !== null) {
+            Storage::disk(self::DISK)->delete($relativePath);
+        }
+    }
+
     private function bookDirectory(string $bookCode): string
     {
         return self::BASE_DIR . '/' . $bookCode;
@@ -242,8 +254,8 @@ class BookPageImageService
         return $this->bookDirectory($bookCode) . '/' . $filename;
     }
 
-    private function normalizePageNumber(int $number): ?int
+    private function normalizePageNumber(int $number, int $maxPages = 32): ?int
     {
-        return ($number >= 1 && $number <= 32) ? $number : null;
+        return ($number >= 1 && $number <= $maxPages) ? $number : null;
     }
 }

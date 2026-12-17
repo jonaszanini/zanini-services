@@ -77,11 +77,25 @@ class BsBookPage extends Model
     }
 
     /**
+     * Update a leading "Page X" prefix to the new page number while preserving
+     * any separator and user text; custom titles without that prefix stay intact.
+     */
+    public static function renumberPageTitle(string $title, int $newPageNumber): string
+    {
+        return preg_replace('/^(\s*page\s+)\d+\b/iu', '${1}' . $newPageNumber, $title) ?? $title;
+    }
+
+    /**
      * Format the standardized prompt used to generate or regenerate this page's artwork.
      */
     public function formattedCopyPrompt(): string
     {
-        $rule = $this->page_number >= 7
+        $attributes = $this->getAttributes();
+        $showNumber = array_key_exists('show_page_number', $attributes) && $attributes['show_page_number'] !== null
+            ? (bool) $this->show_page_number
+            : ((int) $this->page_number >= 7);
+
+        $rule = $showNumber
             ? sprintf('Include small, discreet centered page number "%d" at the bottom margin in Roboto Medium font.', $this->page_number)
             : 'Do NOT display any page number on this front-matter page.';
 

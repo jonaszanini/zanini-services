@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -161,7 +162,7 @@ class BookStudioController extends Controller
     public function show(BsBook $book): View
     {
         $book->load('pages');
-        $totalPages = max(32, (int) ($book->total_pages ?: 32));
+        $totalPages = max(1, (int) ($book->total_pages ?: 32));
         $persistedByNumber = $book->pages->keyBy('page_number');
 
         $pagesByNumber = [];
@@ -251,34 +252,13 @@ class BookStudioController extends Controller
 
     public function initializePages(Request $request, BsBook $book): RedirectResponse|JsonResponse
     {
-        $totalPages = max(32, (int) ($book->total_pages ?: 32));
-        $created = 0;
+        $result = DB::transaction(function () use ($book): array {
+            $lockedBook = BsBook::query()->lockForUpdate()->findOrFail($book->id);
 
-        DB::transaction(function () use ($book, $totalPages, &$created): void {
-            $existingNumbers = BsBookPage::query()
-                ->where('book_id', $book->id)
-                ->pluck('page_number')
-                ->all();
-
-            $existingMap = array_flip($existingNumbers);
-
-            for ($pageNumber = 1; $pageNumber <= $totalPages; $pageNumber++) {
-                if (isset($existingMap[$pageNumber])) {
-                    continue;
-                }
-
-                BsBookPage::query()->create([
-                    'book_id' => $book->id,
-                    'page_number' => $pageNumber,
-                    'section_type' => BsBookPage::defaultSectionTypeForPage($pageNumber),
-                    'page_title' => sprintf('Page %d', $pageNumber),
-                    'page_text' => '',
-                    'illustration_prompt' => '',
-                    'show_page_number' => $pageNumber >= 7,
-                ]);
-                $created++;
-            }
+            return $this->ensurePagesInitialized($lockedBook);
         });
+
+        $created = $result['created_count'];
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -290,6 +270,212 @@ class BookStudioController extends Controller
         return redirect()
             ->route('admin.book-studio.show', $book->code)
             ->with('flash_success', sprintf('Initialized %d missing page slot(s) for %s.', $created, $book->code));
+    }
+
+    public function insertPage(Request $request, BsBook $book): RedirectResponse|JsonResponse
+    {
+        $maxPosition = max(1, (int) ($book->total_pages ?: 32)) + 1;
+        $validated = $request->validate([
+            'position' => ['required', 'integer', 'min:1', 'max:' . $maxPosition],
+        ]);
+
+        $position = (int) $validated['position'];
+
+        $updatedTotal = DB::transaction(function () use ($book, $position): int {
+            $lockedBook = BsBook::query()->lockForUpdate()->findOrFail($book->id);
+            $init = $this->ensurePagesInitialized($lockedBook);
+            $totalPages = $init['total_pages'];
+
+            if ($position > $totalPages + 1) {
+                throw ValidationException::withMessages([
+                    'position' => sprintf('Position must be between 1 and %d.', $totalPages + 1),
+                ]);
+            }
+
+            $pagesToShift = BsBookPage::query()
+                ->where('book_id', $lockedBook->id)
+                ->where('page_number', '>=', $position)
+                ->orderByDesc('page_number')
+                ->get();
+
+            foreach ($pagesToShift as $page) {
+                $newNumber = (int) $page->page_number + 1;
+                $page->page_number = $newNumber;
+                $page->page_title = BsBookPage::renumberPageTitle((string) $page->page_title, $newNumber);
+                $page->save();
+            }
+
+            BsBookPage::query()->create([
+                'book_id' => $lockedBook->id,
+                'page_number' => $position,
+                'section_type' => BsBookPage::defaultSectionTypeForPage($position),
+                'page_title' => sprintf('Page %d', $position),
+                'page_text' => '',
+                'illustration_prompt' => '',
+                'show_page_number' => $position >= 7,
+                'image_url' => null,
+            ]);
+
+            $lockedBook->total_pages = $totalPages + 1;
+            if ($lockedBook->status === 'draft') {
+                $lockedBook->status = 'in_progress';
+            }
+            $lockedBook->save();
+
+            return (int) $lockedBook->total_pages;
+        });
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'page_number' => $position,
+                'total_pages' => $updatedTotal,
+            ]);
+        }
+
+        return redirect()
+            ->route('admin.book-studio.show', $book->code)
+            ->with('flash_success', sprintf('Blank page inserted at position %d. Book now has %d pages.', $position, $updatedTotal));
+    }
+
+    public function movePage(Request $request, BsBook $book, int $pageNumber): RedirectResponse|JsonResponse
+    {
+        $this->assertValidPageNumber($book, $pageNumber);
+
+        $validated = $request->validate([
+            'direction' => ['required', 'string', Rule::in(['up', 'down'])],
+        ]);
+
+        $direction = $validated['direction'];
+
+        $result = DB::transaction(function () use ($book, $pageNumber, $direction): array {
+            $lockedBook = BsBook::query()->lockForUpdate()->findOrFail($book->id);
+            $init = $this->ensurePagesInitialized($lockedBook);
+            $totalPages = $init['total_pages'];
+
+            $targetNumber = $direction === 'up' ? $pageNumber - 1 : $pageNumber + 1;
+            if ($targetNumber < 1 || $targetNumber > $totalPages) {
+                throw ValidationException::withMessages([
+                    'direction' => 'Cannot move page beyond book boundaries.',
+                ]);
+            }
+
+            $currentPage = BsBookPage::query()
+                ->where('book_id', $lockedBook->id)
+                ->where('page_number', $pageNumber)
+                ->firstOrFail();
+
+            $targetPage = BsBookPage::query()
+                ->where('book_id', $lockedBook->id)
+                ->where('page_number', $targetNumber)
+                ->firstOrFail();
+
+            $tempNumber = max(10000, $totalPages + 1000);
+
+            $currentPage->page_number = $tempNumber;
+            $currentPage->save();
+
+            $targetPage->page_number = $pageNumber;
+            $targetPage->page_title = BsBookPage::renumberPageTitle((string) $targetPage->page_title, $pageNumber);
+            $targetPage->save();
+
+            $currentPage->page_number = $targetNumber;
+            $currentPage->page_title = BsBookPage::renumberPageTitle((string) $currentPage->page_title, $targetNumber);
+            $currentPage->save();
+
+            if ($lockedBook->status === 'draft') {
+                $lockedBook->status = 'in_progress';
+                $lockedBook->save();
+            }
+
+            return [
+                'from_page' => $pageNumber,
+                'to_page' => $targetNumber,
+                'total_pages' => $totalPages,
+            ];
+        });
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'from_page' => $result['from_page'],
+                'to_page' => $result['to_page'],
+                'total_pages' => $result['total_pages'],
+            ]);
+        }
+
+        return redirect()
+            ->route('admin.book-studio.show', $book->code)
+            ->with('flash_success', sprintf('Moved Page %d to Page %d.', $result['from_page'], $result['to_page']));
+    }
+
+    public function destroyPage(
+        Request $request,
+        BsBook $book,
+        int $pageNumber,
+        BookPageImageService $imageService
+    ): RedirectResponse|JsonResponse {
+        $this->assertValidPageNumber($book, $pageNumber);
+
+        $deletedImageUrl = null;
+        $relativePathToDelete = null;
+
+        $updatedTotal = DB::transaction(function () use ($book, $pageNumber, $imageService, &$deletedImageUrl, &$relativePathToDelete): int {
+            $lockedBook = BsBook::query()->lockForUpdate()->findOrFail($book->id);
+            $init = $this->ensurePagesInitialized($lockedBook);
+            $totalPages = $init['total_pages'];
+
+            if ($totalPages <= 1) {
+                throw ValidationException::withMessages([
+                    'page_number' => 'Cannot delete the last remaining page of the book.',
+                ]);
+            }
+
+            $pageToDelete = BsBookPage::query()
+                ->where('book_id', $lockedBook->id)
+                ->where('page_number', $pageNumber)
+                ->firstOrFail();
+
+            $deletedImageUrl = $pageToDelete->image_url;
+            $relativePathToDelete = $imageService->extractRelativeDiskPathForBook($lockedBook->code, $deletedImageUrl);
+
+            $pageToDelete->delete();
+
+            $pagesToShift = BsBookPage::query()
+                ->where('book_id', $lockedBook->id)
+                ->where('page_number', '>', $pageNumber)
+                ->orderBy('page_number')
+                ->get();
+
+            foreach ($pagesToShift as $page) {
+                $newNumber = (int) $page->page_number - 1;
+                $page->page_number = $newNumber;
+                $page->page_title = BsBookPage::renumberPageTitle((string) $page->page_title, $newNumber);
+                $page->save();
+            }
+
+            $lockedBook->total_pages = max(1, $totalPages - 1);
+            $lockedBook->save();
+
+            return (int) $lockedBook->total_pages;
+        });
+
+        if ($relativePathToDelete !== null
+            && ! BsBookPage::query()->where('book_id', $book->id)->where('image_url', $deletedImageUrl)->exists()) {
+            $imageService->deleteStoredRelativePath($relativePathToDelete);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'deleted_page' => $pageNumber,
+                'total_pages' => $updatedTotal,
+            ]);
+        }
+
+        return redirect()
+            ->route('admin.book-studio.show', $book->code)
+            ->with('flash_success', sprintf('Deleted Page %d and renumbered remaining pages (%d total).', $pageNumber, $updatedTotal));
     }
 
     public function importJson(Request $request, BsBook $book, BookJsonImportService $importService): RedirectResponse|JsonResponse
@@ -314,8 +500,10 @@ class BookStudioController extends Controller
 
     public function batchUpload(Request $request, BsBook $book, BookPageImageService $imageService): RedirectResponse|JsonResponse
     {
+        $maxPages = max(1, (int) ($book->total_pages ?: 32));
+
         $request->validate([
-            'files' => ['required', 'array', 'min:1', 'max:32'],
+            'files' => ['required', 'array', 'min:1', 'max:' . max(32, $maxPages)],
             'files.*' => ['required', 'file', 'image', 'mimes:jpeg,jpg,png,webp', 'max:25600'],
         ]);
 
@@ -324,7 +512,7 @@ class BookStudioController extends Controller
 
         foreach ($request->file('files', []) as $file) {
             $originalName = $file->getClientOriginalName();
-            $pageNumber = $imageService->extractPageNumberFromFilename($originalName);
+            $pageNumber = $imageService->extractPageNumberFromFilename($originalName, $maxPages);
 
             if ($pageNumber === null) {
                 $skipped[] = $originalName;
@@ -491,9 +679,58 @@ class BookStudioController extends Controller
             ->with('flash_success', sprintf('Page %d image removed.', $pageNumber));
     }
 
+    /**
+     * Ensure all 1..total_pages slots exist in bs_book_pages before mutating order.
+     *
+     * @return array{total_pages: int, created_count: int}
+     */
+    private function ensurePagesInitialized(BsBook $book): array
+    {
+        $maxExisting = (int) BsBookPage::query()
+            ->where('book_id', $book->id)
+            ->max('page_number');
+
+        $totalPages = max(1, (int) ($book->total_pages ?: 32), $maxExisting);
+
+        $existingNumbers = BsBookPage::query()
+            ->where('book_id', $book->id)
+            ->pluck('page_number')
+            ->all();
+
+        $existingMap = array_flip($existingNumbers);
+        $created = 0;
+
+        for ($pageNumber = 1; $pageNumber <= $totalPages; $pageNumber++) {
+            if (isset($existingMap[$pageNumber])) {
+                continue;
+            }
+
+            BsBookPage::query()->create([
+                'book_id' => $book->id,
+                'page_number' => $pageNumber,
+                'section_type' => BsBookPage::defaultSectionTypeForPage($pageNumber),
+                'page_title' => sprintf('Page %d', $pageNumber),
+                'page_text' => '',
+                'illustration_prompt' => '',
+                'show_page_number' => $pageNumber >= 7,
+            ]);
+            $created++;
+        }
+
+        if ((int) $book->total_pages !== $totalPages) {
+            $book->total_pages = $totalPages;
+            $book->save();
+        }
+
+        return [
+            'total_pages' => $totalPages,
+            'created_count' => $created,
+        ];
+    }
+
     private function assertValidPageNumber(BsBook $book, int $pageNumber): void
     {
-        $maxPages = max(32, (int) ($book->total_pages ?: 32));
+        $maxPages = max(1, (int) ($book->total_pages ?: 32));
         if ($pageNumber < 1 || $pageNumber > $maxPages) {
             abort(404);
         }

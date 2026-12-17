@@ -140,6 +140,13 @@ Route::prefix('admin')->name('admin.')->middleware(['auth'])->group(function () 
         Route::post('/{book}/import-json', [BookStudioController::class, 'importJson'])->name('import-json');
         Route::post('/{book}/batch-upload', [BookStudioController::class, 'batchUpload'])->name('batch-upload');
         Route::get('/{book}/export-pdf', [BookStudioController::class, 'exportPdf'])->name('export-pdf');
+        Route::post('/{book}/pages/insert', [BookStudioController::class, 'insertPage'])->name('pages.insert');
+        Route::post('/{book}/pages/{pageNumber}/move', [BookStudioController::class, 'movePage'])
+            ->where('pageNumber', '[0-9]+')
+            ->name('pages.move');
+        Route::delete('/{book}/pages/{pageNumber}', [BookStudioController::class, 'destroyPage'])
+            ->where('pageNumber', '[0-9]+')
+            ->name('pages.destroy');
         Route::put('/{book}/pages/{pageNumber}', [BookStudioController::class, 'updatePage'])
             ->where('pageNumber', '[0-9]+')
             ->name('pages.update');

@@ -50,7 +50,7 @@ class BookJsonImportService
         }
 
         $allowedSections = array_keys(BsBookPage::SECTION_LABELS);
-        $maxPages = max(32, (int) ($book->total_pages ?: 32));
+        $maxPages = min(200, max(32, (int) ($book->total_pages ?: 32), count($data['pages'])));
         $normalizedPages = [];
         $seenPageNumbers = [];
 
@@ -126,11 +126,17 @@ class BookJsonImportService
             ];
         }
 
-        DB::transaction(function () use ($book, $data, $normalizedPages): void {
+        $highestImportedPage = max(array_keys($seenPageNumbers));
+
+        DB::transaction(function () use ($book, $data, $normalizedPages, $highestImportedPage): void {
             foreach (['title', 'subtitle', 'bible_reference'] as $field) {
                 if (isset($data[$field]) && is_string($data[$field]) && trim($data[$field]) !== '') {
                     $book->{$field} = trim($data[$field]);
                 }
+            }
+
+            if ($highestImportedPage > (int) $book->total_pages) {
+                $book->total_pages = $highestImportedPage;
             }
 
             if ($book->status === 'draft') {

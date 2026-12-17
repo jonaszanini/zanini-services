@@ -948,21 +948,21 @@
 
     function extractPageNumberFromFilename(filename) {
       var stem = String(filename || "").replace(/\.[^/.]+$/, "");
-      var m = stem.match(/(?:^|[^a-zA-Z0-9])(?:page|pg|pag|p)[-_ \t]*0*(\d{1,2})(?:$|[^0-9])/i);
+      var m = stem.match(/(?:^|[^a-zA-Z0-9])(?:page|pg|pag|p)[-_ \t]*0*(\d{1,3})(?:$|[^0-9])/i);
       if (m) {
         var n1 = parseInt(m[1], 10);
-        return n1 >= 1 && n1 <= 32 ? n1 : null;
+        return n1 >= 1 && n1 <= totalPages ? n1 : null;
       }
-      var mPure = stem.match(/^0*(\d{1,2})$/);
+      var mPure = stem.match(/^0*(\d{1,3})$/);
       if (mPure) {
         var n2 = parseInt(mPure[1], 10);
-        return n2 >= 1 && n2 <= 32 ? n2 : null;
+        return n2 >= 1 && n2 <= totalPages ? n2 : null;
       }
       var stripped = stem.replace(/^[A-Za-z]\d{2}[-_ \t]+/, "");
-      var mLead = stripped.match(/^0*(\d{1,2})(?:$|[^0-9])/);
+      var mLead = stripped.match(/^0*(\d{1,3})(?:$|[^0-9])/);
       if (mLead) {
         var n3 = parseInt(mLead[1], 10);
-        return n3 >= 1 && n3 <= 32 ? n3 : null;
+        return n3 >= 1 && n3 <= totalPages ? n3 : null;
       }
       return null;
     }
@@ -1138,10 +1138,46 @@
       });
     }
 
-    // 2. Page section & status filters
+    // 2. Page section & status filters + Spread/List View Toggle
     var activeFilter = "all";
     var filterPills = studio.querySelectorAll("[data-bs-page-filters] [data-bs-filter]");
     var filterCountEl = studio.querySelector("[data-bs-filter-count]");
+    var pagesListEl = studio.querySelector("[data-bs-pages-list]");
+    var insertDividers = studio.querySelectorAll("[data-bs-insert-divider]");
+    var viewModeBtns = studio.querySelectorAll("[data-bs-view-toggle] [data-bs-view-mode]");
+
+    function setStudioViewMode(mode) {
+      var isSpread = mode === "spread";
+      if (pagesListEl) {
+        pagesListEl.classList.toggle("is-spread-view", isSpread);
+      }
+      viewModeBtns.forEach(function (btn) {
+        var active = btn.getAttribute("data-bs-view-mode") === (isSpread ? "spread" : "list");
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+      try {
+        localStorage.setItem("bs_studio_view_mode", isSpread ? "spread" : "list");
+      } catch (err) {
+        // Ignore storage errors
+      }
+    }
+
+    if (viewModeBtns.length) {
+      var savedMode = "list";
+      try {
+        savedMode = localStorage.getItem("bs_studio_view_mode") || "list";
+      } catch (err) {
+        savedMode = "list";
+      }
+      setStudioViewMode(savedMode);
+
+      viewModeBtns.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          setStudioViewMode(btn.getAttribute("data-bs-view-mode") || "list");
+        });
+      });
+    }
 
     function applyPageFilter() {
       var cards = studio.querySelectorAll("[data-bs-page-card]");
@@ -1169,6 +1205,14 @@
         if (show) {
           visible++;
         }
+      });
+
+      var isFiltered = activeFilter !== "all";
+      if (pagesListEl) {
+        pagesListEl.classList.toggle("is-filtered", isFiltered);
+      }
+      insertDividers.forEach(function (divider) {
+        divider.hidden = isFiltered;
       });
 
       if (filterCountEl) {
@@ -1719,15 +1763,12 @@
     var flipPrev = flipModal ? flipModal.querySelector("[data-bs-flipbook-prev]") : null;
     var flipNext = flipModal ? flipModal.querySelector("[data-bs-flipbook-next]") : null;
     var flipFullscreen = flipModal ? flipModal.querySelector("[data-bs-flipbook-fullscreen]") : null;
-    var currentSpread = 0; // 0..16
-    var totalSpreads = Math.floor(totalPages / 2) + 1; // 17 for 32 pages
+    var currentSpread = 0;
+    var totalSpreads = totalPages <= 1 ? 1 : 1 + Math.ceil((totalPages - 1) / 2);
 
     function spreadPages(spreadIndex) {
       if (spreadIndex === 0) {
-        return { left: null, right: 1 };
-      }
-      if (spreadIndex >= totalSpreads - 1) {
-        return { left: totalPages, right: null };
+        return { left: null, right: totalPages >= 1 ? 1 : null };
       }
       var leftNum = spreadIndex * 2;
       var rightNum = leftNum + 1;
