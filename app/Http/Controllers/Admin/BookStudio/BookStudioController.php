@@ -182,6 +182,7 @@ class BookStudioController extends Controller
         $uploadedCount = $pagesCollection->filter(fn (BsBookPage $page): bool => $page->hasImage())->count();
         $printReadyCount = $pagesCollection->filter(fn (BsBookPage $page): bool => $page->isPrintReady())->count();
         $lowResCount = $pagesCollection->filter(fn (BsBookPage $page): bool => $page->hasImage() && ! $page->isPrintReady())->count();
+        $needsUpscaleCount = $pagesCollection->filter(fn (BsBookPage $page): bool => $page->needsUpscale())->count();
 
         $stats = [
             'total_pages' => $totalPages,
@@ -189,6 +190,7 @@ class BookStudioController extends Controller
             'uploaded_count' => $uploadedCount,
             'print_ready_count' => $printReadyCount,
             'low_res_count' => $lowResCount,
+            'needs_upscale_count' => $needsUpscaleCount,
             'missing_image_count' => $totalPages - $uploadedCount,
         ];
 
@@ -645,6 +647,7 @@ class BookStudioController extends Controller
                     'image_height' => $page->image_height,
                     'file_size_mb' => $page->file_size_mb !== null ? (float) $page->file_size_mb : null,
                     'is_print_ready' => $page->isPrintReady(),
+                    'needs_upscale' => $page->needsUpscale(),
                     'has_image' => $page->hasImage(),
                 ],
                 'book_status' => $book->status,
@@ -655,6 +658,135 @@ class BookStudioController extends Controller
         return redirect()
             ->route('admin.book-studio.show', $book->code)
             ->with('flash_success', sprintf('Page %d image uploaded (%dx%dpx).', $pageNumber, $page->image_width, $page->image_height));
+    }
+
+    public function upscalePage(
+        Request $request,
+        BsBook $book,
+        int $pageNumber,
+        BookPageImageService $imageService
+    ): RedirectResponse|JsonResponse {
+        $this->assertValidPageNumber($book, $pageNumber);
+
+        $page = BsBookPage::query()
+            ->where('book_id', $book->id)
+            ->where('page_number', $pageNumber)
+            ->first();
+
+        if (! $page || ! $page->hasImage()) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'ok' => false,
+                    'status' => 'missing',
+                    'message' => sprintf('No image uploaded for Page %d.', $pageNumber),
+                ], 422);
+            }
+
+            return redirect()
+                ->route('admin.book-studio.show', $book->code)
+                ->with('flash_warning', sprintf('No image uploaded for Page %d.', $pageNumber));
+        }
+
+        $result = $imageService->upscalePageImage($page, BsBookPage::LULU_IDEAL_PX);
+        /** @var BsBookPage $updated */
+        $updated = $result['page'];
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'status' => $result['status'],
+                'page' => [
+                    'page_number' => $updated->page_number,
+                    'image_url' => $updated->image_url,
+                    'image_width' => $updated->image_width,
+                    'image_height' => $updated->image_height,
+                    'file_size_mb' => $updated->file_size_mb !== null ? (float) $updated->file_size_mb : null,
+                    'is_print_ready' => $updated->isPrintReady(),
+                    'needs_upscale' => $updated->needsUpscale(),
+                    'has_image' => $updated->hasImage(),
+                ],
+            ]);
+        }
+
+        $message = $result['status'] === 'skipped'
+            ? sprintf('Page %d is already at high resolution (%dx%dpx).', $pageNumber, $updated->image_width, $updated->image_height)
+            : sprintf('Page %d upscaled to %dx%dpx (300 DPI ready).', $pageNumber, $updated->image_width, $updated->image_height);
+
+        return redirect()
+            ->route('admin.book-studio.show', $book->code)
+            ->with('flash_success', $message);
+    }
+
+    public function upscaleAllLowRes(
+        Request $request,
+        BsBook $book,
+        BookPageImageService $imageService
+    ): RedirectResponse|JsonResponse {
+        @set_time_limit(300);
+
+        $pages = BsBookPage::query()
+            ->where('book_id', $book->id)
+            ->whereNotNull('image_url')
+            ->orderBy('page_number')
+            ->get();
+
+        $upscaledCount = 0;
+        $skippedCount = 0;
+        $errors = [];
+        $processedPages = [];
+
+        foreach ($pages as $page) {
+            try {
+                $res = $imageService->upscalePageImage($page, BsBookPage::LULU_IDEAL_PX);
+                $updated = $res['page'];
+
+                if ($res['status'] === 'upscaled') {
+                    $upscaledCount++;
+                    $processedPages[] = [
+                        'page_number' => $updated->page_number,
+                        'image_url' => $updated->image_url,
+                        'image_width' => $updated->image_width,
+                        'image_height' => $updated->image_height,
+                        'file_size_mb' => $updated->file_size_mb !== null ? (float) $updated->file_size_mb : null,
+                        'is_print_ready' => $updated->isPrintReady(),
+                        'needs_upscale' => $updated->needsUpscale(),
+                    ];
+                } elseif ($res['status'] === 'skipped') {
+                    $skippedCount++;
+                }
+            } catch (\Throwable $e) {
+                $errors[] = sprintf('Page %d: %s', (int) $page->page_number, $e->getMessage());
+            }
+        }
+
+        $summary = sprintf(
+            '%d página(s) otimizada(s) para 2625×2625px, %d já estavam em alta resolução, %d erro(s).',
+            $upscaledCount,
+            $skippedCount,
+            count($errors)
+        );
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => count($errors) === 0,
+                'upscaled_count' => $upscaledCount,
+                'skipped_count' => $skippedCount,
+                'error_count' => count($errors),
+                'errors' => $errors,
+                'message' => $summary,
+                'pages' => $processedPages,
+            ]);
+        }
+
+        $redirect = redirect()
+            ->route('admin.book-studio.show', $book->code)
+            ->with('flash_success', $summary);
+
+        if (count($errors) > 0) {
+            $redirect->with('flash_warning', implode(' | ', $errors));
+        }
+
+        return $redirect;
     }
 
     public function deletePageImage(

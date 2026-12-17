@@ -14,6 +14,7 @@
         $pagesCollection = collect($pagesByNumber);
         $uploadedCount = (int) ($stats['uploaded_count'] ?? $stats['uploaded_pages'] ?? $pagesCollection->filter(fn ($p) => $p->hasImage())->count());
         $printReadyCount = (int) ($stats['print_ready_count'] ?? $stats['print_ready_pages'] ?? $pagesCollection->filter(fn ($p) => $p->isPrintReady())->count());
+        $needsUpscaleCount = (int) ($stats['needs_upscale_count'] ?? $pagesCollection->filter(fn ($p) => $p->needsUpscale())->count());
         $authoredCount = (int) ($stats['authored_pages'] ?? $pagesCollection->filter(fn ($p) => $p->exists)->count());
         $persistedCount = (int) ($stats['persisted_count'] ?? $pagesCollection->filter(fn ($p) => $p->exists)->count());
         $progressPct = $totalPages > 0 ? min(100, (int) round(($uploadedCount / $totalPages) * 100)) : 0;
@@ -164,6 +165,17 @@
                 <button type="button" class="bs-pill" data-bs-filter="low_res">Low Res</button>
             </div>
             <div class="bs-pages-toolbar__meta">
+                <form method="POST"
+                      action="{{ route('admin.book-studio.upscale-all', $book->code) }}"
+                      class="bs-upscale-all-form"
+                      data-bs-upscale-all-form
+                      data-confirm="Otimizar todas as p&aacute;ginas abaixo de 2625&times;2625px para o padr&atilde;o Lulu Direct (300 DPI)?"
+                      @if ($needsUpscaleCount === 0) hidden @endif>
+                    @csrf
+                    <button type="submit" class="admin-btn admin-btn--sm bs-upscale-all-btn" data-bs-upscale-all-btn>
+                        &#10024; Upscale All (<span data-bs-upscale-all-count>{{ $needsUpscaleCount }}</span> Low-Res)
+                    </button>
+                </form>
                 <div class="bs-view-toggle" role="group" aria-label="Page layout view" data-bs-view-toggle>
                     <button type="button" class="bs-pill is-active" data-bs-view-mode="list" aria-pressed="true">List View</button>
                     <button type="button" class="bs-pill" data-bs-view-mode="spread" aria-pressed="false">Spread View</button>
@@ -191,6 +203,7 @@
                     $page = $pagesByNumber[$pageNumber];
                     $hasImage = $page->hasImage();
                     $isPrintReady = $page->isPrintReady();
+                    $needsUpscale = $page->needsUpscale();
                     $nextInsertPos = $pageNumber + 1;
                     $isSpreadBoundary = ($nextInsertPos % 2 === 0) || ($nextInsertPos > $totalPages);
                 @endphp
@@ -200,7 +213,8 @@
                          data-bs-parity="{{ $pageNumber % 2 === 0 ? 'even' : 'odd' }}"
                          data-bs-section="{{ $page->section_type }}"
                          data-bs-has-image="{{ $hasImage ? '1' : '0' }}"
-                         data-bs-print-ready="{{ $isPrintReady ? '1' : '0' }}">
+                         data-bs-print-ready="{{ $isPrintReady ? '1' : '0' }}"
+                         data-bs-needs-upscale="{{ $needsUpscale ? '1' : '0' }}">
 
                     {{-- Left Column: 1:1 Image Preview & Upload/Delete --}}
                     <div class="bs-page-card__media">
@@ -243,6 +257,17 @@
                                 </div>
                             @endif
                         </div>
+
+                        <form method="POST"
+                              action="{{ route('admin.book-studio.pages.upscale', ['book' => $book->code, 'pageNumber' => $pageNumber]) }}"
+                              class="bs-page-upscale-form"
+                              data-bs-page-upscale-form
+                              @if (! $needsUpscale) hidden @endif>
+                            @csrf
+                            <button type="submit" class="admin-btn admin-btn--sm admin-btn--block bs-upscale-btn" data-bs-upscale-btn>
+                                &#10024; Upscale to 2625px
+                            </button>
+                        </form>
 
                         <form method="POST"
                               action="{{ route('admin.book-studio.pages.upload-image', ['book' => $book->code, 'pageNumber' => $pageNumber]) }}"

@@ -2411,15 +2411,37 @@ button.admin-fab {
 }
 
 .bs-page-upload-form,
-.bs-page-delete-form {
+.bs-page-delete-form,
+.bs-page-upscale-form {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
+.bs-upscale-all-form {
+  display: inline-flex;
+  margin: 0;
+}
+
 .bs-page-delete-form[hidden],
-.bs-upload-fallback-btn[hidden] {
+.bs-upload-fallback-btn[hidden],
+.bs-page-upscale-form[hidden],
+.bs-upscale-all-form[hidden] {
   display: none;
+}
+
+.bs-upscale-all-btn,
+.bs-upscale-btn {
+  border-color: var(--admin-warning);
+  background: var(--admin-warning-soft);
+  color: var(--admin-warning-text);
+}
+
+.bs-upscale-all-btn:hover,
+.bs-upscale-btn:hover {
+  border-color: var(--admin-primary);
+  background: var(--admin-primary-soft);
+  color: var(--admin-primary);
 }
 
 .bs-upload-trigger {

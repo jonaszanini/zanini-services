@@ -139,6 +139,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth'])->group(function () 
         Route::post('/{book}/initialize-pages', [BookStudioController::class, 'initializePages'])->name('initialize-pages');
         Route::post('/{book}/import-json', [BookStudioController::class, 'importJson'])->name('import-json');
         Route::post('/{book}/batch-upload', [BookStudioController::class, 'batchUpload'])->name('batch-upload');
+        Route::post('/{book}/upscale-all', [BookStudioController::class, 'upscaleAllLowRes'])->name('upscale-all');
         Route::get('/{book}/export-pdf', [BookStudioController::class, 'exportPdf'])->name('export-pdf');
         Route::post('/{book}/pages/insert', [BookStudioController::class, 'insertPage'])->name('pages.insert');
         Route::post('/{book}/pages/{pageNumber}/move', [BookStudioController::class, 'movePage'])
@@ -153,6 +154,9 @@ Route::prefix('admin')->name('admin.')->middleware(['auth'])->group(function () 
         Route::post('/{book}/pages/{pageNumber}/image', [BookStudioController::class, 'uploadPageImage'])
             ->where('pageNumber', '[0-9]+')
             ->name('pages.upload-image');
+        Route::post('/{book}/pages/{pageNumber}/upscale', [BookStudioController::class, 'upscalePage'])
+            ->where('pageNumber', '[0-9]+')
+            ->name('pages.upscale');
         Route::delete('/{book}/pages/{pageNumber}/image', [BookStudioController::class, 'deletePageImage'])
             ->where('pageNumber', '[0-9]+')
             ->name('pages.delete-image');

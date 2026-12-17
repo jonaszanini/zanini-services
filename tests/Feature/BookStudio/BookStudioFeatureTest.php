@@ -25,6 +25,8 @@ class BookStudioFeatureTest extends IntegrationTestCase
         $this->delete(route('admin.book-studio.pages.destroy', ['book' => 'L01', 'pageNumber' => 1]))->assertRedirect(route('login'));
         $this->post(route('admin.book-studio.import-json', 'L01'), [])->assertRedirect(route('login'));
         $this->post(route('admin.book-studio.batch-upload', 'L01'), [])->assertRedirect(route('login'));
+        $this->post(route('admin.book-studio.upscale-all', 'L01'))->assertRedirect(route('login'));
+        $this->post(route('admin.book-studio.pages.upscale', ['book' => 'L01', 'pageNumber' => 8]))->assertRedirect(route('login'));
     }
 
     public function test_sidebar_displays_active_book_studio_link_and_no_app_2_placeholder(): void
@@ -544,6 +546,139 @@ class BookStudioFeatureTest extends IntegrationTestCase
             ->assertSessionHasErrors('page_number');
         $this->assertSame(1, BsBookPage::query()->where('book_id', $singlePageBook->id)->count());
         $this->assertSame(1, $singlePageBook->fresh()->total_pages);
+    }
+
+    public function test_individual_page_upscale_resizes_to_2625_cleans_old_file_and_is_idempotent(): void
+    {
+        Storage::fake('public');
+
+        $book = BsBook::query()->where('code', 'L01')->firstOrFail();
+
+        $this->actingAsAdmin()->post(
+            route('admin.book-studio.pages.upload-image', ['book' => 'L01', 'pageNumber' => 8]),
+            ['image' => $this->makeGdUploadedImage('08.jpg', 2048, 2048, 'jpg')]
+        )->assertRedirect();
+
+        $page8Before = BsBookPage::query()->where('book_id', $book->id)->where('page_number', 8)->firstOrFail();
+        $oldFile = basename((string) parse_url((string) $page8Before->image_url, PHP_URL_PATH));
+        Storage::disk('public')->assertExists('book-studio/L01/' . $oldFile);
+
+        // Verify studio HTML renders per-page and batch upscale triggers
+        $this->actingAsAdmin()
+            ->get(route('admin.book-studio.show', 'L01'))
+            ->assertOk()
+            ->assertSee('Upscale to 2625px')
+            ->assertSee('data-bs-upscale-all-form', false);
+
+        // First upscale via JSON
+        $response = $this->actingAsAdmin()
+            ->postJson(route('admin.book-studio.pages.upscale', ['book' => 'L01', 'pageNumber' => 8]));
+
+        $response->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('status', 'upscaled')
+            ->assertJsonPath('page.page_number', 8)
+            ->assertJsonPath('page.image_width', 2625)
+            ->assertJsonPath('page.image_height', 2625)
+            ->assertJsonPath('page.is_print_ready', true)
+            ->assertJsonPath('page.needs_upscale', false);
+
+        $page8After = $page8Before->fresh();
+        $this->assertSame(2625, $page8After->image_width);
+        $this->assertSame(2625, $page8After->image_height);
+        $this->assertNotSame($page8Before->image_url, $page8After->image_url);
+
+        $newFile = basename((string) parse_url((string) $page8After->image_url, PHP_URL_PATH));
+        $this->assertStringEndsWith('.jpg', $newFile);
+        Storage::disk('public')->assertMissing('book-studio/L01/' . $oldFile);
+        Storage::disk('public')->assertExists('book-studio/L01/' . $newFile);
+
+        $diskPath = Storage::disk('public')->path('book-studio/L01/' . $newFile);
+        $diskInfo = getimagesize($diskPath);
+        $this->assertIsArray($diskInfo);
+        $this->assertSame(2625, $diskInfo[0]);
+        $this->assertSame(2625, $diskInfo[1]);
+
+        $this->actingAsAdmin()->get((string) $page8After->image_url)->assertOk();
+
+        // Second call is idempotent -> skipped without modifying file
+        $secondResponse = $this->actingAsAdmin()
+            ->postJson(route('admin.book-studio.pages.upscale', ['book' => 'L01', 'pageNumber' => 8]));
+
+        $secondResponse->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('status', 'skipped')
+            ->assertJsonPath('page.image_url', $page8After->image_url);
+    }
+
+    public function test_batch_upscale_all_only_processes_low_res_pages_and_pdf_exports_cleanly(): void
+    {
+        Storage::fake('public');
+
+        $book = BsBook::query()->where('code', 'L01')->firstOrFail();
+
+        // 2 low-res pages (7 PNG, 8 JPG) + 1 already 2625x2625 page (9 PNG)
+        $this->actingAsAdmin()->post(
+            route('admin.book-studio.pages.upload-image', ['book' => 'L01', 'pageNumber' => 7]),
+            ['image' => $this->makeGdUploadedImage('07.png', 2048, 2048, 'png')]
+        )->assertRedirect();
+
+        $this->actingAsAdmin()->post(
+            route('admin.book-studio.pages.upload-image', ['book' => 'L01', 'pageNumber' => 8]),
+            ['image' => $this->makeGdUploadedImage('08.jpg', 2048, 2048, 'jpg')]
+        )->assertRedirect();
+
+        $this->actingAsAdmin()->post(
+            route('admin.book-studio.pages.upload-image', ['book' => 'L01', 'pageNumber' => 9]),
+            ['image' => $this->makeGdUploadedImage('09.png', 2625, 2625, 'png')]
+        )->assertRedirect();
+
+        $page7Before = BsBookPage::query()->where('book_id', $book->id)->where('page_number', 7)->firstOrFail();
+        $page8Before = BsBookPage::query()->where('book_id', $book->id)->where('page_number', 8)->firstOrFail();
+        $page9Before = BsBookPage::query()->where('book_id', $book->id)->where('page_number', 9)->firstOrFail();
+
+        $old7File = basename((string) parse_url((string) $page7Before->image_url, PHP_URL_PATH));
+        $old8File = basename((string) parse_url((string) $page8Before->image_url, PHP_URL_PATH));
+        $file9 = basename((string) parse_url((string) $page9Before->image_url, PHP_URL_PATH));
+
+        $batchResponse = $this->actingAsAdmin()
+            ->postJson(route('admin.book-studio.upscale-all', 'L01'));
+
+        $batchResponse->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('upscaled_count', 2)
+            ->assertJsonPath('skipped_count', 1)
+            ->assertJsonPath('error_count', 0);
+
+        $page7After = $page7Before->fresh();
+        $page8After = $page8Before->fresh();
+        $page9After = $page9Before->fresh();
+
+        $this->assertSame(2625, $page7After->image_width);
+        $this->assertSame(2625, $page7After->image_height);
+        $this->assertSame(2625, $page8After->image_width);
+        $this->assertSame(2625, $page8After->image_height);
+
+        // Page 9 was already 2625x2625 so it was untouched
+        $this->assertSame($page9Before->image_url, $page9After->image_url);
+        Storage::disk('public')->assertExists('book-studio/L01/' . $file9);
+
+        // Old low-res files deleted, new files stored
+        Storage::disk('public')->assertMissing('book-studio/L01/' . $old7File);
+        Storage::disk('public')->assertMissing('book-studio/L01/' . $old8File);
+        Storage::disk('public')->assertExists('book-studio/L01/' . basename((string) parse_url((string) $page7After->image_url, PHP_URL_PATH)));
+        Storage::disk('public')->assertExists('book-studio/L01/' . basename((string) parse_url((string) $page8After->image_url, PHP_URL_PATH)));
+
+        // PDF exports cleanly after upscale
+        $pdfResponse = $this->actingAsAdmin()->get(route('admin.book-studio.export-pdf', 'L01'));
+        $pdfResponse->assertOk();
+        $pdfResponse->assertHeader('Content-Type', 'application/pdf');
+        $pdf = $pdfResponse->getContent();
+        $this->assertStringStartsWith('%PDF-1.4', $pdf);
+        $this->assertSame(32, preg_match_all('/\/Type \/Page\b(?!s)/', $pdf));
+        $this->assertStringContainsString("q\n630 0 0 630 0 0 cm\n/Im7 Do\nQ", $pdf);
+        $this->assertStringContainsString("q\n630 0 0 630 0 0 cm\n/Im8 Do\nQ", $pdf);
+        $this->assertStringContainsString("q\n630 0 0 630 0 0 cm\n/Im9 Do\nQ", $pdf);
     }
 
     private function makeGdUploadedImage(string $filename, int $width, int $height, string $format): UploadedFile

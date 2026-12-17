@@ -58,6 +58,12 @@ class BsBookPage extends Model
             && (int) $this->image_height >= self::LULU_MIN_PRINT_READY_PX;
     }
 
+    public function needsUpscale(int $targetSize = self::LULU_IDEAL_PX): bool
+    {
+        return $this->hasImage()
+            && ((int) $this->image_width < $targetSize || (int) $this->image_height < $targetSize);
+    }
+
     public function sectionLabel(): string
     {
         return self::SECTION_LABELS[$this->section_type] ?? (string) $this->section_type;

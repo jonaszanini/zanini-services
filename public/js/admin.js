@@ -971,6 +971,7 @@
       var cards = studio.querySelectorAll("[data-bs-page-card]");
       var uploaded = 0;
       var printReady = 0;
+      var needsUpscale = 0;
 
       cards.forEach(function (card) {
         if (card.getAttribute("data-bs-has-image") === "1") {
@@ -979,16 +980,23 @@
         if (card.getAttribute("data-bs-print-ready") === "1") {
           printReady++;
         }
+        if (card.getAttribute("data-bs-needs-upscale") === "1") {
+          needsUpscale++;
+        }
       });
 
       var uploadedEl = studio.querySelector("[data-bs-uploaded-count]");
       var readyEl = studio.querySelector("[data-bs-print-ready-count]");
       var barEl = studio.querySelector("[data-bs-progress-bar]");
       var fillEl = studio.querySelector("[data-bs-progress-fill]");
+      var upscaleAllForm = studio.querySelector("[data-bs-upscale-all-form]");
+      var upscaleAllCount = studio.querySelector("[data-bs-upscale-all-count]");
       var pct = totalPages > 0 ? Math.min(100, Math.round((uploaded / totalPages) * 100)) : 0;
 
       if (uploadedEl) uploadedEl.textContent = String(uploaded);
       if (readyEl) readyEl.textContent = String(printReady);
+      if (upscaleAllCount) upscaleAllCount.textContent = String(needsUpscale);
+      if (upscaleAllForm) upscaleAllForm.hidden = needsUpscale === 0;
       if (barEl) barEl.setAttribute("aria-valuenow", String(pct));
       if (fillEl) {
         fillEl.style.width = pct + "%";
@@ -1073,8 +1081,15 @@
 
       var hasImg = Boolean(pageData.image_url);
       var isReady = Boolean(pageData.is_print_ready);
+      var needsUpscale = Boolean(
+        hasImg &&
+          (pageData.needs_upscale !== undefined
+            ? pageData.needs_upscale
+            : Number(pageData.image_width || 0) < 2625 || Number(pageData.image_height || 0) < 2625)
+      );
       card.setAttribute("data-bs-has-image", hasImg ? "1" : "0");
       card.setAttribute("data-bs-print-ready", isReady ? "1" : "0");
+      card.setAttribute("data-bs-needs-upscale", needsUpscale ? "1" : "0");
 
       var previewEl = card.querySelector("[data-bs-page-preview]");
       if (previewEl) {
@@ -1123,6 +1138,11 @@
       var deleteForm = card.querySelector("[data-bs-page-delete-form]");
       if (deleteForm) {
         deleteForm.hidden = !hasImg;
+      }
+
+      var upscaleForm = card.querySelector("[data-bs-page-upscale-form]");
+      if (upscaleForm) {
+        upscaleForm.hidden = !needsUpscale;
       }
 
       refreshStudioStats();
@@ -1496,6 +1516,82 @@
           });
       });
     });
+
+    // 5b. Individual & Batch Auto-Upscale to Lulu 2625x2625
+    studio.querySelectorAll("[data-bs-page-upscale-form]").forEach(function (form) {
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+
+        var card = form.closest("[data-bs-page-card]");
+        var pageNumber = card ? parseInt(card.getAttribute("data-bs-page-card") || "0", 10) : 0;
+        var btn = form.querySelector("[data-bs-upscale-btn]");
+        var feedbackEl = card ? card.querySelector("[data-bs-upload-feedback]") : null;
+        var origText = btn ? btn.textContent : "";
+
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = "Otimizando...";
+        }
+        if (feedbackEl) {
+          feedbackEl.className = "bs-upload-feedback";
+          feedbackEl.textContent = "Otimizando para 2625\u00D72625px...";
+        }
+
+        fetch(form.action, {
+          method: "POST",
+          headers: {
+            Accept: "application/json",
+            "X-CSRF-TOKEN": csrfToken,
+          },
+          body: new FormData(form),
+        })
+          .then(function (resp) {
+            return resp.json().then(function (data) {
+              return { ok: resp.ok, data: data };
+            });
+          })
+          .then(function (res) {
+            if (!res.ok || !res.data || !res.data.page) {
+              throw new Error((res.data && res.data.message) || "Upscale failed");
+            }
+            updateCardImageState(pageNumber, res.data.page);
+            if (feedbackEl) {
+              feedbackEl.className = "bs-upload-feedback is-success";
+              feedbackEl.textContent = "\u2713 Upscaled to 2625\u00D72625px!";
+            }
+          })
+          .catch(function (err) {
+            if (feedbackEl) {
+              feedbackEl.className = "bs-upload-feedback is-error";
+              feedbackEl.textContent = err.message || "Upscale failed";
+            }
+          })
+          .finally(function () {
+            if (btn) {
+              btn.disabled = false;
+              btn.textContent = origText;
+            }
+          });
+      });
+    });
+
+    var upscaleAllForm = studio.querySelector("[data-bs-upscale-all-form]");
+    if (upscaleAllForm) {
+      upscaleAllForm.addEventListener("submit", function (e) {
+        if (e.defaultPrevented) {
+          return;
+        }
+        var btn = upscaleAllForm.querySelector("[data-bs-upscale-all-btn]");
+        if (btn) {
+          if (btn.disabled) {
+            e.preventDefault();
+            return;
+          }
+          btn.disabled = true;
+          btn.textContent = "Otimizando imagens...";
+        }
+      });
+    }
 
     // 6. JSON Import Modal
     var jsonForm = document.querySelector("[data-bs-json-form]");
