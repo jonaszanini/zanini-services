@@ -92,6 +92,7 @@ class BookStudioFeatureTest extends IntegrationTestCase
         $this->assertStringContainsString('data-bs-page-jump-bar', $html);
 
         $this->assertStringContainsString('id="bs-flipbook-modal"', $html);
+        $this->assertStringContainsString('id="bs-lightbox-modal"', $html);
         $this->assertStringContainsString('id="bs-json-import-modal"', $html);
         $this->assertStringContainsString('id="bs-batch-upload-modal"', $html);
         $this->assertStringContainsString('data-bs-view-mode="spread"', $html);
@@ -263,7 +264,8 @@ class BookStudioFeatureTest extends IntegrationTestCase
         $this->actingAsAdmin()
             ->get(route('admin.book-studio.show', 'L01'))
             ->assertOk()
-            ->assertSee('Print Ready (300 DPI)');
+            ->assertSee('Print Ready (300 DPI)')
+            ->assertSee('data-bs-lightbox-open="7"', false);
 
         // Media endpoint returns 200
         $mediaPath = parse_url((string) $page7->image_url, PHP_URL_PATH);

@@ -246,7 +246,16 @@
                                 <img src="{{ $page->image_url }}"
                                      alt="{{ $book->code }} Page {{ $pageNumber }} illustration"
                                      class="bs-page-preview__img"
+                                     data-bs-lightbox-open="{{ $pageNumber }}"
+                                     title="Clique para ampliar"
                                      loading="lazy">
+                                <button type="button"
+                                        class="bs-page-preview__zoom-btn"
+                                        data-bs-lightbox-open="{{ $pageNumber }}"
+                                        title="Ampliar imagem"
+                                        aria-label="Ampliar imagem da P&aacute;gina {{ $pageNumber }}">
+                                    &#128269; Ampliar
+                                </button>
                             @else
                                 <div class="bs-page-preview__paper">
                                     <div class="bs-page-preview__paper-top">Page {{ $pageNumber }} &middot; {{ $page->sectionLabel() }}</div>
@@ -536,6 +545,69 @@
                     <button type="button" class="admin-btn" data-bs-flipbook-prev>&larr; Previous Spread</button>
                     <span class="bs-flipbook__hint">Keyboard: &larr; / &rarr; to flip spreads &middot; Esc to close</span>
                     <button type="button" class="admin-btn admin-btn--primary" data-bs-flipbook-next>Next Spread &rarr;</button>
+                </div>
+            </div>
+        </div>
+
+        {{-- Image Lightbox Modal --}}
+        <div class="bs-lightbox-modal"
+             id="bs-lightbox-modal"
+             data-bs-lightbox-modal
+             role="dialog"
+             aria-modal="true"
+             aria-labelledby="bs-lightbox-title"
+             aria-hidden="true">
+            <div class="bs-lightbox__backdrop" data-bs-lightbox-close tabindex="-1"></div>
+            <div class="bs-lightbox__dialog">
+                <div class="bs-lightbox__toolbar">
+                    <div class="bs-lightbox__title-group">
+                        <span class="bs-page-number-pill" data-bs-lightbox-page-pill>Page 1</span>
+                        <div class="bs-lightbox__title-meta">
+                            <h2 class="bs-lightbox__title" id="bs-lightbox-title" data-bs-lightbox-title>Page 1</h2>
+                            <span class="bs-lightbox__meta" data-bs-lightbox-meta></span>
+                        </div>
+                    </div>
+
+                    <div class="bs-lightbox__actions">
+                        <button type="button" class="admin-btn admin-btn--sm" data-bs-lightbox-replace>
+                            Replace Image
+                        </button>
+                        <button type="button"
+                                class="admin-modal__close"
+                                data-bs-lightbox-close
+                                aria-label="Fechar visualiza&ccedil;&atilde;o ampliada">
+                            &times;
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bs-lightbox__stage">
+                    <button type="button"
+                            class="bs-lightbox__nav-btn bs-lightbox__nav-btn--prev"
+                            data-bs-lightbox-prev
+                            aria-label="Imagem anterior">
+                        &larr;
+                    </button>
+
+                    <div class="bs-lightbox__frame">
+                        <img src="" alt="" class="bs-lightbox__img" data-bs-lightbox-img>
+                    </div>
+
+                    <button type="button"
+                            class="bs-lightbox__nav-btn bs-lightbox__nav-btn--next"
+                            data-bs-lightbox-next
+                            aria-label="Pr&oacute;xima imagem">
+                        &rarr;
+                    </button>
+                </div>
+
+                <div class="bs-lightbox__footer">
+                    <button type="button" class="admin-btn" data-bs-lightbox-prev>&larr; Anterior</button>
+                    <div class="bs-lightbox__footer-center">
+                        <span class="bs-lightbox__counter" data-bs-lightbox-counter>1 de 1</span>
+                        <span class="bs-lightbox__hint">Teclado: &larr; / &rarr; navegar &middot; Esc fechar</span>
+                    </div>
+                    <button type="button" class="admin-btn admin-btn--primary" data-bs-lightbox-next>Pr&oacute;xima &rarr;</button>
                 </div>
             </div>
         </div>

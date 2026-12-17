@@ -1099,7 +1099,18 @@
           img.src = pageData.image_url;
           img.alt = bookCode + " Page " + pageNumber + " illustration";
           img.className = "bs-page-preview__img";
+          img.setAttribute("data-bs-lightbox-open", String(pageNumber));
+          img.title = "Clique para ampliar";
           previewEl.appendChild(img);
+
+          var zoomBtn = document.createElement("button");
+          zoomBtn.type = "button";
+          zoomBtn.className = "bs-page-preview__zoom-btn";
+          zoomBtn.setAttribute("data-bs-lightbox-open", String(pageNumber));
+          zoomBtn.title = "Ampliar imagem";
+          zoomBtn.setAttribute("aria-label", "Ampliar imagem da Página " + pageNumber);
+          zoomBtn.textContent = "\uD83D\uDD0D Ampliar";
+          previewEl.appendChild(zoomBtn);
         } else if (pageObj) {
           renderPaperPreview(previewEl, pageObj, false);
         }
@@ -2163,6 +2174,203 @@
         } else if (e.key === "ArrowRight" && tag !== "SELECT" && tag !== "INPUT" && tag !== "TEXTAREA") {
           e.preventDefault();
           renderSpread(currentSpread + 1);
+        }
+      });
+    }
+
+    // 9. Image Zoom Lightbox Modal
+    var lightboxModal = document.querySelector("[data-bs-lightbox-modal]");
+    if (lightboxModal) {
+      var lbImg = lightboxModal.querySelector("[data-bs-lightbox-img]");
+      var lbTitle = lightboxModal.querySelector("[data-bs-lightbox-title]");
+      var lbPagePill = lightboxModal.querySelector("[data-bs-lightbox-page-pill]");
+      var lbMeta = lightboxModal.querySelector("[data-bs-lightbox-meta]");
+      var lbCounter = lightboxModal.querySelector("[data-bs-lightbox-counter]");
+      var lbPrevBtns = lightboxModal.querySelectorAll("[data-bs-lightbox-prev]");
+      var lbNextBtns = lightboxModal.querySelectorAll("[data-bs-lightbox-next]");
+      var lbCloseBtns = lightboxModal.querySelectorAll("[data-bs-lightbox-close]");
+      var lbReplaceBtn = lightboxModal.querySelector("[data-bs-lightbox-replace]");
+      var currentLightboxPage = null;
+
+      var getPagesWithImages = function () {
+        var list = [];
+        for (var i = 0; i < pages.length; i++) {
+          if (pages[i] && pages[i].image_url) {
+            list.push(pages[i]);
+          }
+        }
+        list.sort(function (a, b) {
+          return Number(a.page_number) - Number(b.page_number);
+        });
+        return list;
+      };
+
+      var renderLightboxPage = function (pageNumber) {
+        var imagePages = getPagesWithImages();
+        if (!imagePages.length) {
+          closeLightbox();
+          return;
+        }
+
+        var idx = -1;
+        for (var i = 0; i < imagePages.length; i++) {
+          if (Number(imagePages[i].page_number) === Number(pageNumber)) {
+            idx = i;
+            break;
+          }
+        }
+        if (idx === -1) {
+          idx = 0;
+        }
+
+        var page = imagePages[idx];
+        currentLightboxPage = Number(page.page_number);
+
+        if (lbImg) {
+          lbImg.src = page.image_url;
+          lbImg.alt = bookCode + " Page " + currentLightboxPage + " illustration";
+        }
+        if (lbPagePill) {
+          lbPagePill.textContent = "Page " + currentLightboxPage;
+        }
+        if (lbTitle) {
+          lbTitle.textContent = page.page_title || ("Page " + currentLightboxPage);
+        }
+        if (lbMeta) {
+          var dims = page.image_width && page.image_height
+            ? page.image_width + "\u00d7" + page.image_height + "px"
+            : "Dimensões pendentes";
+          var size = page.file_size_mb !== null && page.file_size_mb !== undefined
+            ? " \u2022 " + Number(page.file_size_mb).toFixed(2) + " MB"
+            : "";
+          var dpiStatus = page.is_print_ready ? "Print Ready (300 DPI)" : "Low Res";
+          lbMeta.textContent = dims + size + " \u2022 " + dpiStatus;
+        }
+        if (lbCounter) {
+          lbCounter.textContent = (idx + 1) + " de " + imagePages.length + " imagens (P\u00e1g. " + currentLightboxPage + ")";
+        }
+
+        var disablePrev = idx <= 0;
+        var disableNext = idx >= imagePages.length - 1;
+        lbPrevBtns.forEach(function (btn) {
+          btn.disabled = disablePrev;
+        });
+        lbNextBtns.forEach(function (btn) {
+          btn.disabled = disableNext;
+        });
+      };
+
+      var openLightbox = function (pageNumber) {
+        var targetPage = getPageByNumber(pageNumber);
+        if (!targetPage || !targetPage.image_url) {
+          return;
+        }
+        renderLightboxPage(pageNumber);
+        lightboxModal.classList.add("is-open");
+        lightboxModal.setAttribute("aria-hidden", "false");
+        document.body.classList.add("admin-modal-open");
+      };
+
+      var closeLightbox = function () {
+        lightboxModal.classList.remove("is-open");
+        lightboxModal.setAttribute("aria-hidden", "true");
+        currentLightboxPage = null;
+        if (!document.querySelector(".admin-modal.is-open") && (!flipModal || !flipModal.classList.contains("is-open"))) {
+          document.body.classList.remove("admin-modal-open");
+        }
+      };
+
+      var stepLightbox = function (delta) {
+        var imagePages = getPagesWithImages();
+        if (!imagePages.length) {
+          return;
+        }
+        var currentIdx = 0;
+        for (var i = 0; i < imagePages.length; i++) {
+          if (Number(imagePages[i].page_number) === Number(currentLightboxPage)) {
+            currentIdx = i;
+            break;
+          }
+        }
+        var targetIdx = currentIdx + delta;
+        if (targetIdx < 0 || targetIdx >= imagePages.length) {
+          return;
+        }
+        renderLightboxPage(imagePages[targetIdx].page_number);
+      };
+
+      studio.addEventListener("click", function (e) {
+        var trigger = e.target.closest("[data-bs-lightbox-open]");
+        if (!trigger) {
+          return;
+        }
+        var pNum = parseInt(trigger.getAttribute("data-bs-lightbox-open") || "0", 10);
+        if (!pNum) {
+          return;
+        }
+        e.preventDefault();
+        openLightbox(pNum);
+      });
+
+      lbPrevBtns.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          stepLightbox(-1);
+        });
+      });
+
+      lbNextBtns.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          stepLightbox(1);
+        });
+      });
+
+      lbCloseBtns.forEach(function (btn) {
+        btn.addEventListener("click", closeLightbox);
+      });
+
+      if (lbReplaceBtn) {
+        lbReplaceBtn.addEventListener("click", function () {
+          if (!currentLightboxPage) {
+            return;
+          }
+          var pNum = currentLightboxPage;
+          var picker = document.createElement("input");
+          picker.type = "file";
+          picker.accept = "image/png,image/jpeg,image/webp";
+          picker.addEventListener("change", function () {
+            if (!picker.files || !picker.files.length) {
+              return;
+            }
+            var origLabel = lbReplaceBtn.textContent;
+            lbReplaceBtn.disabled = true;
+            lbReplaceBtn.textContent = "Uploading...";
+            uploadSinglePageFile(pNum, picker.files[0], null, function () {
+              lbReplaceBtn.disabled = false;
+              lbReplaceBtn.textContent = origLabel;
+              renderLightboxPage(pNum);
+            }).catch(function () {
+              lbReplaceBtn.disabled = false;
+              lbReplaceBtn.textContent = origLabel;
+            });
+          });
+          picker.click();
+        });
+      }
+
+      document.addEventListener("keydown", function (e) {
+        if (!lightboxModal.classList.contains("is-open")) {
+          return;
+        }
+        var tag = document.activeElement ? document.activeElement.tagName : "";
+        if (e.key === "Escape") {
+          e.preventDefault();
+          closeLightbox();
+        } else if (e.key === "ArrowLeft" && tag !== "SELECT" && tag !== "INPUT" && tag !== "TEXTAREA") {
+          e.preventDefault();
+          stepLightbox(-1);
+        } else if (e.key === "ArrowRight" && tag !== "SELECT" && tag !== "INPUT" && tag !== "TEXTAREA") {
+          e.preventDefault();
+          stepLightbox(1);
         }
       });
     }
