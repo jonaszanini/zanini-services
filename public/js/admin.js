@@ -2160,6 +2160,317 @@
     recalc();
   }
 
+  function initBookStudioPipeline() {
+    var pipe = document.querySelector("[data-bs-pipeline]");
+    if (!pipe) {
+      return;
+    }
+
+    var csrfToken = pipe.getAttribute("data-bs-csrf") || "";
+
+    function copySnippet(text, btn) {
+      var orig = btn.textContent;
+      function finish() {
+        btn.textContent = "\u2713 Copiado!";
+        window.setTimeout(function () {
+          btn.textContent = orig;
+        }, 1800);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(finish, function () {
+          fallbackCopySnippet(text);
+          finish();
+        });
+        return;
+      }
+      fallbackCopySnippet(text);
+      finish();
+    }
+
+    function fallbackCopySnippet(text) {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "readonly");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+      } catch (err) {
+        // Ignore copy error
+      }
+      document.body.removeChild(ta);
+    }
+
+    // 1. Pipeline switcher
+    var jump = pipe.querySelector("[data-bs-pipeline-jump]");
+    if (jump) {
+      jump.addEventListener("change", function () {
+        if (jump.value) {
+          window.location.assign(jump.value);
+        }
+      });
+    }
+
+    // 2. New Pipeline modal scope toggle
+    var scopeSelect = document.querySelector("[data-bs-new-pipe-scope]");
+    var bundleGroup = document.querySelector("[data-bs-new-pipe-bundle-group]");
+    var singleGroup = document.querySelector("[data-bs-new-pipe-single-group]");
+    if (scopeSelect && bundleGroup && singleGroup) {
+      function syncNewPipeScope() {
+        var isSingle = scopeSelect.value === "book";
+        bundleGroup.hidden = isSingle;
+        singleGroup.hidden = !isSingle;
+      }
+      scopeSelect.addEventListener("change", syncNewPipeScope);
+      syncNewPipeScope();
+    }
+
+    // 3. Stage tab switcher
+    var stageTabs = pipe.querySelectorAll("[data-bs-stage-tab]");
+    var stagePanels = pipe.querySelectorAll("[data-bs-stage-panel]");
+
+    function activateStage(stageNum) {
+      stageTabs.forEach(function (tab) {
+        var active = tab.getAttribute("data-bs-stage-tab") === String(stageNum);
+        tab.classList.toggle("is-active", active);
+        tab.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+      stagePanels.forEach(function (panel) {
+        panel.hidden = panel.getAttribute("data-bs-stage-panel") !== String(stageNum);
+      });
+      if (window.history && window.history.replaceState) {
+        try {
+          var url = new URL(window.location.href);
+          url.searchParams.set("stage", String(stageNum));
+          window.history.replaceState({}, "", url.toString());
+        } catch (err) {
+          // Ignore URL update failures
+        }
+      }
+    }
+
+    stageTabs.forEach(function (tab) {
+      tab.addEventListener("click", function () {
+        var targetStage = tab.getAttribute("data-bs-stage-tab");
+        if (targetStage) {
+          activateStage(targetStage);
+        }
+      });
+    });
+
+    // 4. Interactive Checklist Persistence (AJAX + summary update)
+    function applyPipelineSummary(summary) {
+      if (!summary) return;
+      var pctEl = pipe.querySelector("[data-bs-pipe-overall-pct]");
+      var pctBarEl = pipe.querySelector("[data-bs-pipe-overall-pct-bar]");
+      var completedEl = pipe.querySelector("[data-bs-pipe-completed-count]");
+      var totalEl = pipe.querySelector("[data-bs-pipe-total-count]");
+      var stageLabelEl = pipe.querySelector("[data-bs-pipe-current-stage-label]");
+      var barEl = pipe.querySelector("[data-bs-pipe-progress-bar]");
+      var fillEl = pipe.querySelector("[data-bs-pipe-progress-fill]");
+
+      if (pctEl) pctEl.textContent = summary.overall_percent + "%";
+      if (pctBarEl) pctBarEl.textContent = summary.overall_percent + "%";
+      if (completedEl) completedEl.textContent = String(summary.completed_items);
+      if (totalEl) totalEl.textContent = String(summary.total_items);
+      if (stageLabelEl && summary.current_stage_label) stageLabelEl.textContent = summary.current_stage_label;
+      if (barEl) barEl.setAttribute("aria-valuenow", String(summary.overall_percent));
+      if (fillEl) {
+        fillEl.style.width = summary.overall_percent + "%";
+        fillEl.classList.toggle("is-complete", summary.overall_percent === 100);
+      }
+
+      if (summary.stages) {
+        Object.keys(summary.stages).forEach(function (key) {
+          var st = summary.stages[key];
+          var tab = pipe.querySelector('[data-bs-stage-tab="' + st.number + '"]');
+          var countEl = pipe.querySelector('[data-bs-stage-tab-count="' + st.number + '"]');
+          if (countEl) countEl.textContent = st.completed + "/" + st.total;
+          if (tab) tab.classList.toggle("is-complete", Boolean(st.is_complete));
+        });
+      }
+    }
+
+    function submitChecklistForm(form) {
+      var statusEl = form.querySelector("[data-bs-pipe-save-status]");
+      var badgeEl = form.querySelector("[data-bs-pipe-item-badge]");
+      var dateEl = form.querySelector("[data-bs-pipe-item-date]");
+      var saveBtn = form.querySelector("[data-bs-pipe-save-btn]");
+
+      if (saveBtn) saveBtn.disabled = true;
+      if (statusEl) {
+        statusEl.className = "bs-save-status";
+        statusEl.textContent = "Salvando...";
+      }
+
+      return fetch(form.action, {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "X-CSRF-TOKEN": csrfToken,
+        },
+        body: new FormData(form),
+      })
+        .then(function (resp) {
+          return resp.json().then(function (data) {
+            return { ok: resp.ok, data: data };
+          });
+        })
+        .then(function (res) {
+          if (!res.ok || !res.data || !res.data.item) {
+            throw new Error((res.data && res.data.message) || "Falha ao salvar");
+          }
+          var item = res.data.item;
+          form.classList.toggle("is-done", Boolean(item.is_completed));
+          if (badgeEl) {
+            badgeEl.textContent = item.is_completed ? "Conclu\u00EDdo" : "Pendente";
+            badgeEl.className = "admin-badge " + (item.is_completed ? "admin-badge--active" : "admin-badge--archived");
+          }
+          if (dateEl) {
+            dateEl.textContent = item.is_completed && item.completed_at_formatted ? "em " + item.completed_at_formatted : "";
+          }
+          applyPipelineSummary(res.data.summary);
+
+          if (statusEl) {
+            statusEl.className = "bs-save-status is-saved";
+            statusEl.textContent = "Salvo!";
+            window.setTimeout(function () {
+              if (statusEl.textContent === "Salvo!") statusEl.textContent = "";
+            }, 2200);
+          }
+        })
+        .catch(function (err) {
+          if (statusEl) {
+            statusEl.className = "bs-save-status is-error";
+            statusEl.textContent = err.message || "Erro ao salvar";
+          }
+        })
+        .finally(function () {
+          if (saveBtn) saveBtn.disabled = false;
+        });
+    }
+
+    pipe.querySelectorAll("[data-bs-pipe-item]").forEach(function (form) {
+      var checkbox = form.querySelector("[data-bs-pipe-checkbox]");
+      if (checkbox) {
+        checkbox.addEventListener("change", function () {
+          submitChecklistForm(form);
+        });
+      }
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        submitChecklistForm(form);
+      });
+    });
+
+    // 5. Copyable hooks / keywords
+    pipe.querySelectorAll("[data-bs-copy-text]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        copySnippet(btn.getAttribute("data-bs-copy-text") || "", btn);
+      });
+    });
+
+    // 6. Interactive CAD$ Margin Calculator (Stage 4)
+    var pricingForm = pipe.querySelector("[data-bs-pipe-pricing-form]");
+    if (pricingForm) {
+      var stripePctInput = pricingForm.querySelector("[data-bs-pipe-stripe-pct]");
+      var stripeFixedInput = pricingForm.querySelector("[data-bs-pipe-stripe-fixed]");
+
+      function formatCadPt(val) {
+        return "CAD$ " + val.toFixed(2).replace(".", ",");
+      }
+
+      function recalcCadPricing() {
+        var stripePct = parseFloat(stripePctInput ? stripePctInput.value : "2.9") || 0;
+        var stripeFixed = parseFloat(stripeFixedInput ? stripeFixedInput.value : "0.30") || 0;
+
+        pricingForm.querySelectorAll("[data-bs-pipe-tier]").forEach(function (tierBox) {
+          var tierKey = tierBox.getAttribute("data-bs-pipe-tier");
+          var costInput = tierBox.querySelector('[data-bs-pipe-tier-cost="' + tierKey + '"]');
+          var unitCost = parseFloat(costInput ? costInput.value : "0") || 0;
+          var p1Input = tierBox.querySelector('[data-bs-pipe-price="' + tierKey + '-1"]');
+          var baseUnitPrice = parseFloat(p1Input ? p1Input.value : "0") || 0;
+
+          [1, 2, 3].forEach(function (qty) {
+            var row = tierBox.querySelector('[data-bs-pipe-row="' + tierKey + "-" + qty + '"]');
+            if (!row) return;
+            var priceInput = row.querySelector('[data-bs-pipe-price="' + tierKey + "-" + qty + '"]');
+            var price = parseFloat(priceInput ? priceInput.value : "0") || 0;
+            var perBook = qty > 0 ? price / qty : 0;
+            var savings = qty > 1 && baseUnitPrice > 0 ? Math.max(0, Math.round((1 - perBook / baseUnitPrice) * 100)) : 0;
+            var printTotal = Math.round(unitCost * qty * 100) / 100;
+            var stripeFee = Math.round((price * (stripePct / 100) + stripeFixed) * 100) / 100;
+            var netProfit = Math.round((price - printTotal - stripeFee) * 100) / 100;
+
+            var perBookEl = row.querySelector("[data-bs-pipe-per-book]");
+            var savingsEl = row.querySelector("[data-bs-pipe-savings]");
+            var printTotalEl = row.querySelector("[data-bs-pipe-print-total]");
+            var stripeEl = row.querySelector("[data-bs-pipe-stripe-fee]");
+            var netEl = row.querySelector("[data-bs-pipe-net-profit]");
+
+            if (perBookEl) perBookEl.textContent = formatCadPt(perBook);
+            if (savingsEl) savingsEl.textContent = qty === 1 ? "\u2014" : savings + "% economia";
+            if (printTotalEl) printTotalEl.textContent = formatCadPt(printTotal);
+            if (stripeEl) stripeEl.textContent = formatCadPt(stripeFee);
+            if (netEl) {
+              netEl.textContent = (netProfit < 0 ? "-" : "") + formatCadPt(Math.abs(netProfit));
+              netEl.classList.toggle("bs-pipe-profit-pos", netProfit >= 0);
+              netEl.classList.toggle("bs-pipe-profit-neg", netProfit < 0);
+            }
+          });
+        });
+      }
+
+      pricingForm.querySelectorAll('input[type="number"]').forEach(function (inp) {
+        inp.addEventListener("input", recalcCadPricing);
+      });
+      recalcCadPricing();
+    }
+
+    // 7. Live 60-day launch phases preview (Stage 5)
+    var launchDateInput = pipe.querySelector("[data-bs-pipe-launch-date]");
+    if (launchDateInput) {
+      function addDaysIso(iso, delta) {
+        var parts = iso.split("-");
+        if (parts.length !== 3) return null;
+        var dt = new Date(Date.UTC(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10)));
+        dt.setUTCDate(dt.getUTCDate() + delta);
+        var d = String(dt.getUTCDate()).padStart(2, "0");
+        var m = String(dt.getUTCMonth() + 1).padStart(2, "0");
+        var y = dt.getUTCFullYear();
+        return d + "/" + m + "/" + y;
+      }
+
+      launchDateInput.addEventListener("change", function () {
+        var val = launchDateInput.value;
+        if (!val) return;
+        var p1El = pipe.querySelector('[data-bs-pipe-phase-dates="phase_1"]');
+        var p2El = pipe.querySelector('[data-bs-pipe-phase-dates="phase_2"]');
+        var p3El = pipe.querySelector('[data-bs-pipe-phase-dates="phase_3"]');
+        if (p1El) p1El.textContent = addDaysIso(val, -21) + " \u2192 " + addDaysIso(val, -1);
+        if (p2El) p2El.textContent = addDaysIso(val, 0) + " \u2192 " + addDaysIso(val, 8);
+        if (p3El) p3El.textContent = addDaysIso(val, 9) + " \u2192 " + addDaysIso(val, 38);
+      });
+    }
+
+    // 8. Partner Outreach filter pills (Stage 6)
+    var partnerPills = pipe.querySelectorAll("[data-bs-pipe-partner-filters] [data-bs-partner-filter]");
+    var partnerRows = pipe.querySelectorAll("[data-bs-partner-row]");
+    partnerPills.forEach(function (pill) {
+      pill.addEventListener("click", function () {
+        var filter = pill.getAttribute("data-bs-partner-filter") || "all";
+        partnerPills.forEach(function (p) {
+          p.classList.toggle("is-active", p === pill);
+        });
+        partnerRows.forEach(function (row) {
+          row.hidden = filter !== "all" && row.getAttribute("data-bs-partner-row") !== filter;
+        });
+      });
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     initThemeToggle();
     initSidebarToggle();
@@ -2176,5 +2487,6 @@
     initInfoTips();
     initPendingAcceptanceToggle();
     initBookStudio();
+    initBookStudioPipeline();
   });
 })();

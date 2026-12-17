@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\Auth\LoginController;
 use App\Http\Controllers\Admin\BookStudio\BookStudioController;
+use App\Http\Controllers\Admin\BookStudio\BookStudioPipelineController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\ItemController;
 use App\Http\Controllers\Admin\MoorePark\AssignmentController as MoorePark_AssignmentController;
@@ -130,6 +131,20 @@ Route::prefix('admin')->name('admin.')->middleware(['auth'])->group(function () 
     Route::prefix('book-studio')->name('book-studio.')->group(function () {
         Route::get('/', [BookStudioController::class, 'index'])->name('index');
         Route::get('/pricing', [BookStudioController::class, 'pricing'])->name('pricing');
+        Route::prefix('pipeline')->name('pipeline.')->group(function () {
+            Route::get('/', [BookStudioPipelineController::class, 'index'])->name('index');
+            Route::post('/', [BookStudioPipelineController::class, 'store'])->name('store');
+            Route::get('/{pipeline}', [BookStudioPipelineController::class, 'show'])->name('show');
+            Route::put('/{pipeline}/settings', [BookStudioPipelineController::class, 'updateSettings'])->name('update-settings');
+            Route::put('/{pipeline}/books/{book}/isbn', [BookStudioPipelineController::class, 'updateBookIsbn'])->name('books.update-isbn');
+            Route::put('/{pipeline}/checklist/{item}', [BookStudioPipelineController::class, 'updateChecklistItem'])->name('checklist.update');
+            Route::post('/{pipeline}/arc-reviewers', [BookStudioPipelineController::class, 'storeArcReviewer'])->name('arc.store');
+            Route::put('/{pipeline}/arc-reviewers/{reviewer}', [BookStudioPipelineController::class, 'updateArcReviewer'])->name('arc.update');
+            Route::delete('/{pipeline}/arc-reviewers/{reviewer}', [BookStudioPipelineController::class, 'destroyArcReviewer'])->name('arc.destroy');
+            Route::post('/{pipeline}/partners', [BookStudioPipelineController::class, 'storePartner'])->name('partners.store');
+            Route::put('/{pipeline}/partners/{partner}', [BookStudioPipelineController::class, 'updatePartner'])->name('partners.update');
+            Route::delete('/{pipeline}/partners/{partner}', [BookStudioPipelineController::class, 'destroyPartner'])->name('partners.destroy');
+        });
         Route::get('/media/{bookCode}/{filename}', [BookStudioController::class, 'media'])
             ->where('bookCode', '[A-Za-z0-9_-]+')
             ->where('filename', '[A-Za-z0-9._-]+')

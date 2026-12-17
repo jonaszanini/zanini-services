@@ -43,6 +43,12 @@ class BsBook extends Model
         'total_pages',
         'print_cost_usd',
         'status',
+        'isbn_paperback',
+        'isbn_hardcover',
+        'isbn_ebook',
+        'kdp_asin',
+        'lulu_sku_paperback',
+        'lulu_sku_hardcover',
     ];
 
     protected $casts = [

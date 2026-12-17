@@ -11,6 +11,10 @@
        class="mp-subnav__link {{ request()->routeIs('admin.book-studio.show') ? 'is-active' : '' }}">
         Book Details &amp; Studio
     </a>
+    <a href="{{ route('admin.book-studio.pipeline.index') }}"
+       class="mp-subnav__link {{ request()->routeIs('admin.book-studio.pipeline.*') ? 'is-active' : '' }}">
+        Esteira de Produ&ccedil;&atilde;o (7 Etapas)
+    </a>
     <a href="{{ route('admin.book-studio.pricing') }}"
        class="mp-subnav__link {{ request()->routeIs('admin.book-studio.pricing') ? 'is-active' : '' }}">
         Lulu Specs &amp; Pricing
