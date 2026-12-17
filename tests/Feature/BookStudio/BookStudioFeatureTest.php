@@ -86,7 +86,10 @@ class BookStudioFeatureTest extends IntegrationTestCase
 
         for ($p = 1; $p <= 32; $p++) {
             $this->assertStringContainsString('data-bs-page-card="' . $p . '"', $html);
+            $this->assertStringContainsString('data-bs-jump-pill="' . $p . '"', $html);
         }
+
+        $this->assertStringContainsString('data-bs-page-jump-bar', $html);
 
         $this->assertStringContainsString('id="bs-flipbook-modal"', $html);
         $this->assertStringContainsString('id="bs-json-import-modal"', $html);

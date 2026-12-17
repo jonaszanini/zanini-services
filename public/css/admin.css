@@ -2284,11 +2284,109 @@ button.admin-fab {
   }
 }
 
+.bs-page-jump-bar {
+  position: sticky;
+  top: var(--admin-topbar-height);
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-bottom: 16px;
+  background: var(--admin-surface);
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius);
+  box-shadow: var(--admin-shadow-sm);
+}
+
+.bs-page-jump-top {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--admin-border);
+  background: var(--admin-bg);
+  color: var(--admin-text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.bs-page-jump-top:hover,
+.bs-page-jump-top:focus-visible {
+  outline: none;
+  border-color: var(--admin-primary);
+  background: var(--admin-primary-soft);
+  color: var(--admin-primary);
+}
+
+.bs-page-jump-bar__pills {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 2px 0;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (min-width: 1200px) {
+  .bs-page-jump-bar__pills {
+    flex-wrap: wrap;
+  }
+}
+
+.bs-page-jump-pill {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid var(--admin-border);
+  background: var(--admin-bg);
+  color: var(--admin-muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.bs-page-jump-pill.is-ready {
+  background: var(--admin-success-soft);
+  border-color: var(--admin-success);
+  color: var(--admin-success-text);
+}
+
+.bs-page-jump-pill.is-low {
+  background: var(--admin-warning-soft);
+  border-color: var(--admin-warning);
+  color: var(--admin-warning-text);
+}
+
+.bs-page-jump-pill:hover,
+.bs-page-jump-pill.is-active {
+  background: var(--admin-primary);
+  border-color: var(--admin-primary);
+  color: var(--admin-sidebar-text-active);
+  text-decoration: none;
+}
+
 .bs-page-card {
   display: grid;
   grid-template-columns: 1fr;
   gap: 18px;
   margin-bottom: 0;
+  scroll-margin-top: calc(var(--admin-topbar-height) + 68px);
 }
 
 .bs-page-card[hidden] {

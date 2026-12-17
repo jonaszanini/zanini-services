@@ -1145,6 +1145,13 @@
         upscaleForm.hidden = !needsUpscale;
       }
 
+      var jumpPill = studio.querySelector('[data-bs-jump-pill="' + pageNumber + '"]');
+      if (jumpPill) {
+        jumpPill.classList.toggle("is-ready", isReady);
+        jumpPill.classList.toggle("is-low", hasImg && !isReady);
+        jumpPill.classList.toggle("is-empty", !hasImg);
+      }
+
       refreshStudioStats();
     }
 
@@ -1249,6 +1256,68 @@
         applyPageFilter();
       });
     });
+
+    // 2b. Sticky Page-Jump Quick Navigation Bar
+    var jumpPills = studio.querySelectorAll("[data-bs-jump-pill]");
+    var scrollTopBtn = studio.querySelector("[data-bs-scroll-top]");
+
+    function setActiveJumpPill(pageNumber, scrollPillIntoView) {
+      jumpPills.forEach(function (pill) {
+        var isMatch = pill.getAttribute("data-bs-jump-pill") === String(pageNumber);
+        pill.classList.toggle("is-active", isMatch);
+        if (isMatch && scrollPillIntoView && pill.scrollIntoView) {
+          pill.scrollIntoView({ behavior: "auto", block: "nearest", inline: "nearest" });
+        }
+      });
+    }
+
+    if (scrollTopBtn) {
+      scrollTopBtn.addEventListener("click", function () {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    }
+
+    jumpPills.forEach(function (pill) {
+      pill.addEventListener("click", function (e) {
+        var pNum = pill.getAttribute("data-bs-jump-pill");
+        var target = pNum ? document.getElementById("bs-page-" + pNum) : null;
+        if (!target) {
+          return;
+        }
+        e.preventDefault();
+
+        if (target.hidden && activeFilter !== "all") {
+          activeFilter = "all";
+          filterPills.forEach(function (fp) {
+            fp.classList.toggle("is-active", fp.getAttribute("data-bs-filter") === "all");
+          });
+          applyPageFilter();
+        }
+
+        setActiveJumpPill(pNum, false);
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+
+    if ("IntersectionObserver" in window && jumpPills.length) {
+      var pageObserver = new IntersectionObserver(
+        function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+              var num = entry.target.getAttribute("data-bs-page-card");
+              if (num) {
+                setActiveJumpPill(num, true);
+              }
+            }
+          });
+        },
+        { rootMargin: "-140px 0px -65% 0px", threshold: 0 }
+      );
+
+      studio.querySelectorAll("[data-bs-page-card]").forEach(function (card) {
+        pageObserver.observe(card);
+      });
+    }
 
     // 3. Copy Full Image Prompt
     studio.querySelectorAll("[data-bs-copy-prompt]").forEach(function (btn) {

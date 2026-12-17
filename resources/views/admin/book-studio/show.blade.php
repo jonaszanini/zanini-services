@@ -154,6 +154,29 @@
             </div>
         </section>
 
+        {{-- Sticky Page-Jump Quick Navigation Bar --}}
+        <nav class="bs-page-jump-bar" aria-label="Navega&ccedil;&atilde;o r&aacute;pida por p&aacute;gina" data-bs-page-jump-bar>
+            <button type="button" class="bs-page-jump-top" data-bs-scroll-top title="Voltar ao topo">
+                &uarr; Topo
+            </button>
+            <div class="bs-page-jump-bar__pills">
+                @for ($p = 1; $p <= $totalPages; $p++)
+                    @php
+                        $jumpPage = $pagesByNumber[$p];
+                        $jumpClass = $jumpPage->isPrintReady()
+                            ? 'is-ready'
+                            : ($jumpPage->hasImage() ? 'is-low' : 'is-empty');
+                    @endphp
+                    <a href="#bs-page-{{ $p }}"
+                       class="bs-page-jump-pill {{ $jumpClass }}"
+                       data-bs-jump-pill="{{ $p }}"
+                       title="Ir para P&aacute;gina {{ $p }}">
+                        {{ $p }}
+                    </a>
+                @endfor
+            </div>
+        </nav>
+
         {{-- Page Cards Filter Bar & View Mode Toggle --}}
         <div class="bs-pages-toolbar">
             <div class="bs-filter-pills" role="group" aria-label="Filter pages" data-bs-page-filters>
