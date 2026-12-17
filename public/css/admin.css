@@ -2721,8 +2721,21 @@ button.admin-fab {
   max-width: none;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   max-height: 100vh;
+  max-height: 100dvh;
   border-radius: 0;
+}
+
+.bs-flipbook__dialog.is-fullscreen .bs-flipbook__stage,
+.bs-flipbook__dialog:fullscreen .bs-flipbook__stage {
+  padding: 16px 24px;
+}
+
+.bs-flipbook__dialog.is-fullscreen .bs-flipbook__spread,
+.bs-flipbook__dialog:fullscreen .bs-flipbook__spread {
+  max-width: min(calc(100vw - 32px), calc(100vh - 180px));
+  max-width: min(calc(100vw - 32px), calc(100dvh - 180px));
 }
 
 .bs-flipbook__toolbar {
@@ -2826,6 +2839,18 @@ button.admin-fab {
     );
     pointer-events: none;
     z-index: 3;
+  }
+
+  .bs-flipbook__dialog.is-fullscreen .bs-flipbook__spread,
+  .bs-flipbook__dialog:fullscreen .bs-flipbook__spread {
+    max-width: none;
+    width: min(calc(100vw - 48px), calc((100vh - 180px) * 2));
+    width: min(calc(100vw - 48px), calc((100dvh - 180px) * 2));
+  }
+
+  .bs-flipbook__dialog.is-fullscreen .bs-flipbook__spine,
+  .bs-flipbook__dialog:fullscreen .bs-flipbook__spine {
+    width: 40px;
   }
 }
 

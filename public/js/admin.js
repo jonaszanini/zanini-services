@@ -1850,11 +1850,19 @@
       if (flipNext) flipNext.disabled = currentSpread >= totalSpreads - 1;
     }
 
+    function syncFullscreenButton() {
+      if (!flipFullscreen || !flipDialog) return;
+      var active = Boolean(document.fullscreenElement === flipDialog || flipDialog.classList.contains("is-fullscreen"));
+      flipFullscreen.textContent = active ? "\u2715 Exit Fullscreen" : "\u26F6 Fullscreen Preview";
+      flipFullscreen.setAttribute("aria-pressed", active ? "true" : "false");
+    }
+
     function openFlipbook() {
       if (!flipModal) return;
       flipModal.classList.add("is-open");
       flipModal.setAttribute("aria-hidden", "false");
       document.body.style.overflow = "hidden";
+      syncFullscreenButton();
       renderSpread(currentSpread);
     }
 
@@ -1866,6 +1874,7 @@
       if (flipDialog) {
         flipDialog.classList.remove("is-fullscreen");
       }
+      syncFullscreenButton();
       flipModal.classList.remove("is-open");
       flipModal.setAttribute("aria-hidden", "true");
       document.body.style.overflow = "";
@@ -1903,18 +1912,37 @@
       if (flipFullscreen && flipDialog) {
         flipFullscreen.addEventListener("click", function () {
           if (document.fullscreenElement) {
-            document.exitFullscreen().catch(function () {
-              flipDialog.classList.remove("is-fullscreen");
-            });
+            document.exitFullscreen()
+              .then(syncFullscreenButton)
+              .catch(function () {
+                flipDialog.classList.remove("is-fullscreen");
+                syncFullscreenButton();
+              });
+            return;
+          }
+          if (flipDialog.classList.contains("is-fullscreen")) {
+            flipDialog.classList.remove("is-fullscreen");
+            syncFullscreenButton();
             return;
           }
           if (flipDialog.requestFullscreen) {
-            flipDialog.requestFullscreen().catch(function () {
-              flipDialog.classList.toggle("is-fullscreen");
-            });
+            flipDialog.requestFullscreen()
+              .then(syncFullscreenButton)
+              .catch(function () {
+                flipDialog.classList.toggle("is-fullscreen");
+                syncFullscreenButton();
+              });
           } else {
             flipDialog.classList.toggle("is-fullscreen");
+            syncFullscreenButton();
           }
+        });
+
+        document.addEventListener("fullscreenchange", function () {
+          if (!document.fullscreenElement) {
+            flipDialog.classList.remove("is-fullscreen");
+          }
+          syncFullscreenButton();
         });
       }
 
