@@ -35,6 +35,10 @@ class BookStudioPipelineController extends Controller
 
         $allPipelines = BsPipeline::query()->orderBy('id')->get();
         $pipelineBooks = $pipelineService->resolvePipelineBooks($pipeline);
+        $linkedBookCodes = $pipelineBooks->pluck('code')->all();
+        $availableBooks = $allBooks->reject(
+            fn (BsBook $b): bool => in_array($b->code, $linkedBookCodes, true)
+        )->values();
         $summary = $pipelineService->computeSummary($pipeline);
         $launchPhases = $pipelineService->computeLaunchPhases($pipeline->launch_target_date);
         $pricingConfig = $pipelineService->mergedPricingConfig($pipeline);
@@ -52,6 +56,8 @@ class BookStudioPipelineController extends Controller
             'allPipelines' => $allPipelines,
             'allBooks' => $allBooks,
             'pipelineBooks' => $pipelineBooks,
+            'linkedBookCodes' => $linkedBookCodes,
+            'availableBooks' => $availableBooks,
             'summary' => $summary,
             'launchPhases' => $launchPhases,
             'pricingConfig' => $pricingConfig,
@@ -212,6 +218,66 @@ class BookStudioPipelineController extends Controller
         return redirect()
             ->route('admin.book-studio.pipeline.show', ['pipeline' => $pipeline->slug, 'stage' => $stage])
             ->with('flash_success', 'Configurações da esteira atualizadas.');
+    }
+
+    public function syncBooks(
+        Request $request,
+        BsPipeline $pipeline,
+        BookStudioPipelineService $pipelineService
+    ): RedirectResponse {
+        $validated = $request->validate([
+            'book_codes' => ['nullable', 'array'],
+            'book_codes.*' => ['string', 'exists:bs_books,code'],
+            'redirect_stage' => ['nullable', 'integer', 'min:1', 'max:7'],
+        ]);
+
+        $pipelineService->syncPipelineBooks($pipeline, $validated['book_codes'] ?? []);
+        $stage = (int) ($validated['redirect_stage'] ?? $pipeline->active_stage ?? 1);
+        $count = count($pipeline->book_codes_json ?? []);
+
+        return redirect()
+            ->route('admin.book-studio.pipeline.show', ['pipeline' => $pipeline->slug, 'stage' => $stage])
+            ->with('flash_success', sprintf('Livros da esteira atualizados (%d vinculados).', $count));
+    }
+
+    public function attachBook(
+        Request $request,
+        BsPipeline $pipeline,
+        BookStudioPipelineService $pipelineService
+    ): RedirectResponse {
+        $validated = $request->validate([
+            'book_code' => ['required', 'string', 'exists:bs_books,code'],
+            'redirect_stage' => ['nullable', 'integer', 'min:1', 'max:7'],
+        ]);
+
+        $book = BsBook::query()
+            ->where('code', strtoupper(trim($validated['book_code'])))
+            ->firstOrFail();
+
+        $pipelineService->attachBookToPipeline($pipeline, $book);
+        $stage = (int) ($validated['redirect_stage'] ?? $pipeline->active_stage ?? 1);
+
+        return redirect()
+            ->route('admin.book-studio.pipeline.show', ['pipeline' => $pipeline->slug, 'stage' => $stage])
+            ->with('flash_success', sprintf('Livro %s adicionado à esteira.', $book->code));
+    }
+
+    public function detachBook(
+        Request $request,
+        BsPipeline $pipeline,
+        BsBook $book,
+        BookStudioPipelineService $pipelineService
+    ): RedirectResponse {
+        $validated = $request->validate([
+            'redirect_stage' => ['nullable', 'integer', 'min:1', 'max:7'],
+        ]);
+
+        $pipelineService->detachBookFromPipeline($pipeline, $book);
+        $stage = (int) ($validated['redirect_stage'] ?? $pipeline->active_stage ?? 1);
+
+        return redirect()
+            ->route('admin.book-studio.pipeline.show', ['pipeline' => $pipeline->slug, 'stage' => $stage])
+            ->with('flash_success', sprintf('Livro %s removido da esteira.', $book->code));
     }
 
     public function updateBookIsbn(

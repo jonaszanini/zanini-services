@@ -569,6 +569,57 @@ class BookStudioPipelineService
     }
 
     /**
+     * Replace the list of books linked to a pipeline while keeping book records untouched in the catalog.
+     *
+     * @param  array<int, string>  $bookCodes
+     */
+    public function syncPipelineBooks(BsPipeline $pipeline, array $bookCodes): BsPipeline
+    {
+        $normalized = array_values(array_unique(array_filter(array_map(
+            static fn ($code): string => strtoupper(trim((string) $code)),
+            $bookCodes
+        ))));
+
+        $idByCode = $normalized !== []
+            ? BsBook::query()->whereIn('code', $normalized)->pluck('id', 'code')->all()
+            : [];
+
+        $validCodes = array_values(array_filter(
+            $normalized,
+            static fn (string $code): bool => isset($idByCode[$code])
+        ));
+
+        $pipeline->book_codes_json = $validCodes;
+        $pipeline->book_id = count($validCodes) > 0 ? (int) $idByCode[$validCodes[0]] : null;
+        $pipeline->save();
+
+        return $pipeline;
+    }
+
+    public function attachBookToPipeline(BsPipeline $pipeline, BsBook $book): BsPipeline
+    {
+        $codes = $this->resolvePipelineBooks($pipeline)->pluck('code')->all();
+        $codeUpper = strtoupper($book->code);
+
+        if (! in_array($codeUpper, array_map('strtoupper', $codes), true)) {
+            $codes[] = $codeUpper;
+        }
+
+        return $this->syncPipelineBooks($pipeline, $codes);
+    }
+
+    public function detachBookFromPipeline(BsPipeline $pipeline, BsBook $book): BsPipeline
+    {
+        $codeUpper = strtoupper($book->code);
+        $codes = array_values(array_filter(
+            $this->resolvePipelineBooks($pipeline)->pluck('code')->all(),
+            static fn (string $code): bool => strtoupper($code) !== $codeUpper
+        ));
+
+        return $this->syncPipelineBooks($pipeline, $codes);
+    }
+
+    /**
      * Compute the 3 launch phases from the target launch date (Day 22 = Launch Day).
      *
      * @return array<string, array{key: string, label: string, days_range: string, start_date: ?string, end_date: ?string}>

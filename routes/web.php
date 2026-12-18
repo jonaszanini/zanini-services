@@ -136,6 +136,9 @@ Route::prefix('admin')->name('admin.')->middleware(['auth'])->group(function () 
             Route::post('/', [BookStudioPipelineController::class, 'store'])->name('store');
             Route::get('/{pipeline}', [BookStudioPipelineController::class, 'show'])->name('show');
             Route::put('/{pipeline}/settings', [BookStudioPipelineController::class, 'updateSettings'])->name('update-settings');
+            Route::put('/{pipeline}/books', [BookStudioPipelineController::class, 'syncBooks'])->name('books.sync');
+            Route::post('/{pipeline}/books', [BookStudioPipelineController::class, 'attachBook'])->name('books.attach');
+            Route::delete('/{pipeline}/books/{book}', [BookStudioPipelineController::class, 'detachBook'])->name('books.detach');
             Route::put('/{pipeline}/books/{book}/isbn', [BookStudioPipelineController::class, 'updateBookIsbn'])->name('books.update-isbn');
             Route::put('/{pipeline}/checklist/{item}', [BookStudioPipelineController::class, 'updateChecklistItem'])->name('checklist.update');
             Route::post('/{pipeline}/arc-reviewers', [BookStudioPipelineController::class, 'storeArcReviewer'])->name('arc.store');

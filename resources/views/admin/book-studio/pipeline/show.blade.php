@@ -56,6 +56,9 @@
                 </div>
 
                 <div class="bs-pipe-toolbar__actions">
+                    <button type="button" class="admin-btn admin-btn--sm" data-modal-open="bs-manage-books-modal">
+                        Gerenciar Livros ({{ $pipelineBooks->count() }})
+                    </button>
                     <button type="button" class="admin-btn admin-btn--primary admin-btn--sm" data-modal-open="bs-new-pipeline-modal">
                         + Nova Esteira (Lote 3 Livros / Individual)
                     </button>
@@ -163,6 +166,39 @@
 
                 <div class="admin-form-actions">
                     <button type="submit" class="admin-btn admin-btn--primary">Criar Esteira (7 Etapas)</button>
+                    <button type="button" class="admin-btn admin-btn--ghost" data-modal-close>Cancelar</button>
+                </div>
+            </form>
+        </x-admin-modal>
+
+        {{-- Modal: Manage Linked Books in This Pipeline --}}
+        <x-admin-modal id="bs-manage-books-modal" title="Gerenciar Livros desta Esteira">
+            <div class="bs-pipe-alert bs-pipe-alert--info">
+                <strong>Segurança do Catálogo:</strong> Desmarcar um livro remove apenas o vínculo com esta esteira. O livro, suas páginas, imagens e ISBNs permanecem intactos no catálogo do Book Studio.
+            </div>
+
+            <form method="POST" action="{{ route('admin.book-studio.pipeline.books.sync', $pipeline->slug) }}" data-bs-manage-books-form>
+                @csrf
+                @method('PUT')
+                <input type="hidden" name="redirect_stage" value="{{ $activeStage }}" data-bs-pipe-redirect-stage>
+
+                <div class="admin-form-group">
+                    <label>Livros vinculados a esta esteira ({{ $pipelineBooks->count() }} selecionados)</label>
+                    <div class="bs-pipe-book-checkboxes">
+                        @foreach ($allBooks as $b)
+                            <label class="admin-checkbox">
+                                <input type="checkbox"
+                                       name="book_codes[]"
+                                       value="{{ $b->code }}"
+                                       @checked(in_array($b->code, $linkedBookCodes, true))>
+                                <span><strong>{{ $b->code }}</strong> &mdash; {{ \Illuminate\Support\Str::limit($b->title, 52) }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                </div>
+
+                <div class="admin-form-actions">
+                    <button type="submit" class="admin-btn admin-btn--primary">Salvar Livros da Esteira</button>
                     <button type="button" class="admin-btn admin-btn--ghost" data-modal-close>Cancelar</button>
                 </div>
             </form>

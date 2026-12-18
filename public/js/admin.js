@@ -2532,6 +2532,9 @@
       stagePanels.forEach(function (panel) {
         panel.hidden = panel.getAttribute("data-bs-stage-panel") !== String(stageNum);
       });
+      pipe.querySelectorAll("[data-bs-pipe-redirect-stage]").forEach(function (inp) {
+        inp.value = String(stageNum);
+      });
       if (window.history && window.history.replaceState) {
         try {
           var url = new URL(window.location.href);

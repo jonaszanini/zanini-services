@@ -8,10 +8,20 @@
 
 <div class="bs-pipe-stage-grid">
     <div class="admin-card">
-        <h2 class="admin-card__title">Registro de ISBNs, ASIN e SKUs por Livro</h2>
-        <p class="bs-card-desc">Armazene os 3 ISBNs distintos (Brochura, Capa Dura e E-book) emitidos pela Library and Archives Canada (LAC).</p>
+        <div class="admin-section-header">
+            <div>
+                <h2 class="admin-card__title">Registro de ISBNs, ASIN e SKUs por Livro</h2>
+                <p class="bs-card-desc">Armazene os 3 ISBNs distintos (Brochura, Capa Dura e E-book) emitidos pela Library and Archives Canada (LAC).</p>
+            </div>
+            <button type="button" class="admin-btn admin-btn--sm" data-modal-open="bs-manage-books-modal">
+                Gerenciar Livros
+            </button>
+        </div>
 
-        <div class="bs-pipe-isbn-list">
+        @if ($pipelineBooks->isEmpty())
+            <p class="bs-empty-state">Nenhum livro vinculado a esta esteira. Use <strong>Gerenciar Livros</strong> para adicionar livros e cadastrar ISBNs.</p>
+        @else
+            <div class="bs-pipe-isbn-list">
             @foreach ($pipelineBooks as $book)
                 <form method="POST"
                       action="{{ route('admin.book-studio.pipeline.books.update-isbn', ['pipeline' => $pipeline->slug, 'book' => $book->code]) }}"
@@ -64,7 +74,8 @@
                     </div>
                 </form>
             @endforeach
-        </div>
+            </div>
+        @endif
     </div>
 
     <div class="admin-card">

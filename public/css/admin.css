@@ -4082,3 +4082,43 @@ button.admin-fab {
   border-radius: var(--admin-radius-sm);
   background: var(--admin-bg);
 }
+
+.bs-pipe-toolbar__actions,
+.bs-pipe-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.bs-pipe-add-book-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-sm);
+  background: var(--admin-bg);
+}
+
+.bs-pipe-add-book-bar .admin-select {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.bs-pipe-remove-book-form {
+  margin: 0;
+}
+
+.bs-pipe-remove-book-btn {
+  color: var(--admin-danger-text);
+}
+
+.bs-pipe-remove-book-btn:hover,
+.bs-pipe-remove-book-btn:focus-visible {
+  background: var(--admin-danger-soft);
+  border-color: var(--admin-danger);
+  color: var(--admin-danger-text);
+}

@@ -5,11 +5,39 @@
                 <h2 class="admin-card__title">Livros Vinculados a Esta Esteira</h2>
                 <p class="bs-card-desc">Acompanhe o status editorial das 32 páginas no Book Studio e acesse a exportação PDF 8.75"×8.75".</p>
             </div>
-            <a href="{{ route('admin.book-studio.index') }}" class="admin-btn admin-btn--sm">Ver Catálogo (12 Livros)</a>
+            <div class="bs-pipe-header-actions">
+                <button type="button" class="admin-btn admin-btn--sm" data-modal-open="bs-manage-books-modal">
+                    Gerenciar Livros
+                </button>
+                <a href="{{ route('admin.book-studio.index') }}" class="admin-btn admin-btn--sm">Ver Catálogo ({{ $allBooks->count() }} Livros)</a>
+            </div>
         </div>
 
+        @if ($availableBooks->isNotEmpty())
+            <form method="POST"
+                  action="{{ route('admin.book-studio.pipeline.books.attach', $pipeline->slug) }}"
+                  class="bs-pipe-add-book-bar">
+                @csrf
+                <input type="hidden" name="redirect_stage" value="1">
+                <label for="bs-pipe-attach-book" class="sr-only">Adicionar livro à esteira</label>
+                <select id="bs-pipe-attach-book" name="book_code" class="admin-select" required>
+                    @foreach ($availableBooks as $avail)
+                        <option value="{{ $avail->code }}">{{ $avail->code }} — {{ \Illuminate\Support\Str::limit($avail->title, 58) }}</option>
+                    @endforeach
+                </select>
+                <button type="submit" class="admin-btn admin-btn--sm admin-btn--primary">
+                    + Adicionar à Esteira
+                </button>
+            </form>
+        @endif
+
         @if ($pipelineBooks->isEmpty())
-            <p class="bs-empty-state">Nenhum livro associado a esta esteira ainda.</p>
+            <div class="bs-empty-state">
+                <p>Nenhum livro associado a esta esteira ainda.</p>
+                <button type="button" class="admin-btn admin-btn--sm admin-btn--primary" data-modal-open="bs-manage-books-modal">
+                    Selecionar Livros para a Esteira
+                </button>
+            </div>
         @else
             <div class="bs-pipe-books-grid">
                 @foreach ($pipelineBooks as $book)
@@ -46,6 +74,17 @@
                             <a href="{{ route('admin.book-studio.export-pdf', $book->code) }}" class="admin-btn admin-btn--sm">
                                 Exportar PDF
                             </a>
+                            <form method="POST"
+                                  action="{{ route('admin.book-studio.pipeline.books.detach', ['pipeline' => $pipeline->slug, 'book' => $book->code]) }}"
+                                  class="bs-pipe-remove-book-form"
+                                  data-confirm="Remover {{ $book->code }} desta esteira? O livro e suas páginas continuam salvos no catálogo.">
+                                @csrf
+                                @method('DELETE')
+                                <input type="hidden" name="redirect_stage" value="1">
+                                <button type="submit" class="admin-btn admin-btn--sm bs-pipe-remove-book-btn">
+                                    Remover
+                                </button>
+                            </form>
                         </div>
                     </div>
                 @endforeach

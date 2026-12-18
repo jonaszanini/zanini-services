@@ -23,6 +23,9 @@ class BookStudioPipelineTest extends IntegrationTestCase
         $this->get(route('admin.book-studio.pipeline.show', $pipeline->slug))->assertRedirect(route('login'));
         $this->post(route('admin.book-studio.pipeline.store'), [])->assertRedirect(route('login'));
         $this->put(route('admin.book-studio.pipeline.update-settings', $pipeline->slug), [])->assertRedirect(route('login'));
+        $this->put(route('admin.book-studio.pipeline.books.sync', $pipeline->slug), [])->assertRedirect(route('login'));
+        $this->post(route('admin.book-studio.pipeline.books.attach', $pipeline->slug), [])->assertRedirect(route('login'));
+        $this->delete(route('admin.book-studio.pipeline.books.detach', ['pipeline' => $pipeline->slug, 'book' => 'L01']))->assertRedirect(route('login'));
         $this->put(route('admin.book-studio.pipeline.books.update-isbn', ['pipeline' => $pipeline->slug, 'book' => 'L01']), [])->assertRedirect(route('login'));
         $this->put(route('admin.book-studio.pipeline.checklist.update', ['pipeline' => $pipeline->slug, 'item' => $item->id]), [])->assertRedirect(route('login'));
         $this->post(route('admin.book-studio.pipeline.arc.store', $pipeline->slug), [])->assertRedirect(route('login'));
@@ -276,5 +279,90 @@ class BookStudioPipelineTest extends IntegrationTestCase
 
         $this->assertDatabaseMissing('bs_arc_reviewers', ['id' => $reviewer->id]);
         $this->assertDatabaseMissing('bs_outreach_partners', ['id' => $partner->id]);
+    }
+
+    public function test_can_attach_detach_and_sync_books_in_pipeline_without_deleting_catalog_books(): void
+    {
+        $pipeline = BsPipeline::query()->firstOrFail();
+
+        // 1. Attach L04
+        $this->actingAsAdmin()
+            ->post(route('admin.book-studio.pipeline.books.attach', $pipeline->slug), [
+                'book_code' => 'L04',
+                'redirect_stage' => 1,
+            ])
+            ->assertRedirect(route('admin.book-studio.pipeline.show', ['pipeline' => $pipeline->slug, 'stage' => 1]));
+
+        $pipeline->refresh();
+        $this->assertSame(['L01', 'L02', 'L03', 'L04'], $pipeline->book_codes_json);
+
+        // Attaching L04 again is idempotent
+        $this->actingAsAdmin()
+            ->post(route('admin.book-studio.pipeline.books.attach', $pipeline->slug), [
+                'book_code' => 'L04',
+                'redirect_stage' => 1,
+            ])
+            ->assertRedirect();
+
+        $pipeline->refresh();
+        $this->assertSame(['L01', 'L02', 'L03', 'L04'], $pipeline->book_codes_json);
+
+        // Renders L04 in Stage 1 and Stage 2
+        $this->actingAsAdmin()
+            ->get(route('admin.book-studio.pipeline.show', ['pipeline' => $pipeline->slug, 'stage' => 1]))
+            ->assertOk()
+            ->assertSee('Abrir Estúdio (L04)');
+
+        $this->actingAsAdmin()
+            ->get(route('admin.book-studio.pipeline.show', ['pipeline' => $pipeline->slug, 'stage' => 2]))
+            ->assertOk()
+            ->assertSee('Salvar ISBNs de L04');
+
+        // 2. Detach L02
+        $this->actingAsAdmin()
+            ->delete(route('admin.book-studio.pipeline.books.detach', ['pipeline' => $pipeline->slug, 'book' => 'L02']), [
+                'redirect_stage' => 1,
+            ])
+            ->assertRedirect(route('admin.book-studio.pipeline.show', ['pipeline' => $pipeline->slug, 'stage' => 1]));
+
+        $pipeline->refresh();
+        $this->assertSame(['L01', 'L03', 'L04'], $pipeline->book_codes_json);
+        $this->assertDatabaseHas('bs_books', ['code' => 'L02']);
+
+        // 3. Sync books via modal checklist
+        $l05 = BsBook::query()->where('code', 'L05')->firstOrFail();
+        $this->actingAsAdmin()
+            ->put(route('admin.book-studio.pipeline.books.sync', $pipeline->slug), [
+                'book_codes' => ['L05', 'C01'],
+                'redirect_stage' => 2,
+            ])
+            ->assertRedirect(route('admin.book-studio.pipeline.show', ['pipeline' => $pipeline->slug, 'stage' => 2]));
+
+        $pipeline->refresh();
+        $this->assertSame(['L05', 'C01'], $pipeline->book_codes_json);
+        $this->assertSame($l05->id, $pipeline->book_id);
+
+        // 4. Sync empty list clears both book_codes_json and book_id and shows empty states without fallback
+        $this->actingAsAdmin()
+            ->put(route('admin.book-studio.pipeline.books.sync', $pipeline->slug), [
+                'redirect_stage' => 1,
+            ])
+            ->assertRedirect(route('admin.book-studio.pipeline.show', ['pipeline' => $pipeline->slug, 'stage' => 1]));
+
+        $pipeline->refresh();
+        $this->assertSame([], $pipeline->book_codes_json);
+        $this->assertNull($pipeline->book_id);
+
+        $this->actingAsAdmin()
+            ->get(route('admin.book-studio.pipeline.show', ['pipeline' => $pipeline->slug, 'stage' => 1]))
+            ->assertOk()
+            ->assertSee('Nenhum livro associado a esta esteira ainda.');
+
+        $this->actingAsAdmin()
+            ->get(route('admin.book-studio.pipeline.show', ['pipeline' => $pipeline->slug, 'stage' => 2]))
+            ->assertOk()
+            ->assertSee('Nenhum livro vinculado a esta esteira.');
+
+        $this->assertDatabaseHas('bs_books', ['code' => 'L01']);
     }
 }
